@@ -390,7 +390,8 @@ func TestLoadAsset(t *testing.T) {
 			cmafCount++
 		case "locmaf":
 			locmafCount++
-			require.Equal(t, locmaf.Version, track.LocmafVersion)
+			require.Equal(t, "version="+locmaf.Version, track.PackagingMetadata)
+			require.Empty(t, track.LocmafVersion)
 		}
 	}
 	require.Equal(t, cmafCount, locmafCount, "equal number of cmaf and locmaf variants")

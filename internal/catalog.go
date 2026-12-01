@@ -3,6 +3,7 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Catalog represents the MSF JSON catalog as defined in
@@ -93,6 +94,32 @@ func (c *Catalog) InitDataFor(t *Track) (string, bool) {
 	return "", false
 }
 
+// PackagingMetadataValue returns the value of key in the track's
+// packagingMetadata, a semicolon-separated list of key=value pairs, and
+// whether the key is present. Keys are case-sensitive, and the first
+// occurrence of a key is used (MSF draft-02).
+func (t *Track) PackagingMetadataValue(key string) (string, bool) {
+	for pair := range strings.SplitSeq(t.PackagingMetadata, ";") {
+		k, v, found := strings.Cut(pair, "=")
+		if found && k == key {
+			return v, true
+		}
+	}
+	return "", false
+}
+
+// LocmafPackagingVersion returns the LOCMAF packaging version a "locmaf"
+// track signals: the version key of packagingMetadata or, for a track
+// that has no packagingMetadata, the locmafVersion field that LOCMAF used
+// up to version 0.3. ok is false when the track signals no version, and a
+// receiver must then not subscribe to it.
+func (t *Track) LocmafPackagingVersion() (version string, ok bool) {
+	if t.PackagingMetadata != "" {
+		return t.PackagingMetadataValue("version")
+	}
+	return t.LocmafVersion, t.LocmafVersion != ""
+}
+
 // String returns a JSON string representation of the catalog with indentation.
 // InitDataList Data fields longer than 20 characters are shortened to show only
 // the first 20 characters followed by "..." and the total length.
@@ -134,10 +161,16 @@ type Track struct {
 	// CMSF adds: "cmaf", a custom Low Overhead CMAF variant uses "locmaf".
 	Packaging string `json:"packaging"`
 
-	// LocmafVersion advertises the LOCMAF wire-format version when
-	// Packaging == "locmaf". Receivers should compare against their
-	// highest supported version and fall back if the encoder is ahead.
-	// Omitted for non-LOCMAF packagings.
+	// PackagingMetadata holds parameters for the Packaging value, a
+	// semicolon-separated list of key=value pairs (MSF draft-02). A
+	// "locmaf" track carries its LOCMAF packaging version as the version
+	// key ("version=0.4"). Omitted for other packagings.
+	PackagingMetadata string `json:"packagingMetadata,omitempty"`
+
+	// LocmafVersion is the track field in which LOCMAF up to version 0.3
+	// signaled its packaging version, before packagingMetadata replaced
+	// it. It is read to name the version of an older publisher's track,
+	// and never set by mlmpub.
 	LocmafVersion string `json:"locmafVersion,omitempty"`
 
 	// IsLive indicates whether new objects will be added to the track.

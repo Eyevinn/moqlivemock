@@ -139,6 +139,32 @@ func TestDecompressLocmafObjectRoundTrip(t *testing.T) {
 	}
 }
 
+// TestDecompressLocmafSequenceNumber checks that the mfhd sequence number
+// mlmpub gives every chunk of a group (the group number) survives LOCMAF,
+// which carries it from packaging version 0.4 on: the full header carries
+// it and the delta headers derive it, and the reconstructed video trun is
+// version 1 in every chunk, which is the canonical form from 0.4 on.
+func TestDecompressLocmafSequenceNumber(t *testing.T) {
+	asset, err := internal.LoadAsset(filepath.Join("..", "..", "assets", "test10s"), 1, 1)
+	require.NoError(t, err)
+	track := asset.GetTrackByName("video_400kbps_avc")
+	require.NotNil(t, track)
+	moov := track.SpecData.GetInit().Moov
+
+	const groupNr = 1_800_000_000
+	state := locmaf.NewState()
+	rxState := locmaf.NewState()
+	for nr := range uint64(4) {
+		obj, err := track.GenLocmafChunk(groupNr, nr, nr+1, state, nil, nil, nil)
+		require.NoError(t, err)
+		got, err := decompressLocmafObject(obj, moov, rxState)
+		require.NoError(t, err)
+		moof, _ := decodeFragment(t, got)
+		require.Equal(t, uint32(groupNr), moof.Mfhd.SequenceNumber, "chunk %d", nr)
+		require.Equal(t, byte(1), moof.Traf.Trun.Version, "chunk %d", nr)
+	}
+}
+
 // TestDecompressLocmafClearKeyRoundTrip exercises the full
 // mlmpub→mlmsub ClearKey (ECCP) data plane for LOCMAF in BOTH cbcs
 // and cenc modes, over audio (no subsamples) and video (clear+protected

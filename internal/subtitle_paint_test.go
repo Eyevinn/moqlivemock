@@ -295,7 +295,7 @@ func TestAddPaintSubtitleTracks(t *testing.T) {
 		require.NotEmpty(t, tr.InitRef)
 		got[tr.Name] = subsEntry{tr.Codec, tr.Packaging, *tr.AltGroup, *tr.Bitrate}
 		if tr.Packaging == "locmaf" {
-			require.Equal(t, locmaf.Version, tr.LocmafVersion)
+			require.Equal(t, "version="+locmaf.Version, tr.PackagingMetadata)
 			require.Equal(t, "init-"+strings.TrimSuffix(tr.Name, LocmafTrackSuffix), tr.InitRef,
 				"the LOCMAF variant shares the CMAF init data")
 		}

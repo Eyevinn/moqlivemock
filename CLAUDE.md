@@ -93,7 +93,7 @@ CMSF (unified CMAF + LOCMAF catalog):
 
 Each rendition appears twice in a CMSF catalog: a CMAF track `<name>`
 (`packaging: "cmaf"`) and a LOCMAF track `<name>_locmaf`
-(`packaging: "locmaf"`, `locmafVersion` from `locmaf.Version`, currently "0.3"), as alternates in the same
+(`packaging: "locmaf"`, `packagingMetadata: "version=<locmaf.Version>"`, currently "version=0.4"), as alternates in the same
 altGroup. Because LOCMAF init data is the raw CMAF init segment, both
 variants reference one shared entry in the catalog `initDataList` via `initRef`
 (draft-ietf-moq-msf-01). The serve path (`pub.PublishTrack`) picks the encoding
@@ -109,7 +109,9 @@ already removes most of the redundancy compression targets.
 
 One LOCMAF packaging version is supported at a time — the one implemented by
 the `github.com/Eyevinn/locmaf` module and reported by `locmaf.Version`
-(currently `"0.3"`); v0.2 remains reachable at the `locmaf-v0.2` tag. The
+(currently `"0.4"`, signaled as the `version` key of the track's
+`packagingMetadata`; up to 0.3 the `locmafVersion` track field carried it);
+v0.2 remains reachable at the `locmaf-v0.2` tag. The
 normative spec is the IETF Internet-Draft
 [draft-einarsson-moq-locmaf](https://datatracker.ietf.org/doc/draft-einarsson-moq-locmaf/);
 see `docs/LOCMAF.md` for how moqlivemock uses the codec. The packaging version

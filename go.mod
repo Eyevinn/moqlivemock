@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Dash-Industry-Forum/livesim2 v1.9.0
 	github.com/Eyevinn/moqtransport v0.15.2
-	github.com/Eyevinn/mp4ff v0.60.0
+	github.com/Eyevinn/mp4ff v0.62.0
 	github.com/quic-go/quic-go v0.62.0
 	github.com/quic-go/webtransport-go v0.13.0
 	github.com/stretchr/testify v1.12.1
@@ -18,7 +18,7 @@ require github.com/mengelbart/qlog v0.1.1-0.20260825155429-978b2062c546
 require go.yaml.in/yaml/v3 v3.0.5 // indirect
 
 require (
-	github.com/Eyevinn/locmaf v0.2.1
+	github.com/Eyevinn/locmaf v0.3.0
 	github.com/beevik/etree v1.5.0 // indirect
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
