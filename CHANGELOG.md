@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- CMSF catalogs give Opus tracks the codecs string `opus`, not the sample entry type `Opus`, which browsers
+  refuse for an MSE SourceBuffer.
 - mlmrel caps each subscriber's queue in bytes too (`-queue-mib`, default 16), so large
   objects cannot pile up for a slow subscriber; one that falls further behind skips to the next group.
 

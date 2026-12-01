@@ -946,10 +946,6 @@ func (a *Asset) GenLOCCatalogEntry(generatedAtMS int64) (*Catalog, error) {
 			if _, ok := ct.SpecData.(*HEVCData); ok {
 				codec = "hev1" + codec[4:] // Replace "hvc1" prefix with "hev1"
 			}
-			// MSF examples use lowercase "opus"
-			if _, ok := ct.SpecData.(*OpusData); ok {
-				codec = "opus"
-			}
 
 			track := Track{
 				Name:        ct.Name,
@@ -1466,7 +1462,7 @@ func audioCodecRank(codec string) int {
 	switch {
 	case strings.HasPrefix(codec, "mp4a"):
 		return 0
-	case strings.HasPrefix(codec, "Opus"), strings.HasPrefix(codec, "opus"):
+	case strings.HasPrefix(codec, "opus"):
 		return 1
 	case strings.HasPrefix(codec, "ac-3"), strings.HasPrefix(codec, "ec-3"):
 		return 2

@@ -674,7 +674,10 @@ func initOpusData(init *mp4.InitSegment) (*OpusData, error) {
 		uint16(dops.OutputChannelCount),
 		16, uint16(od.sampleRate), dopsOut)
 	od.outInit.Moov.Trak.Mdia.Minf.Stbl.Stsd.AddChild(opusOut)
-	od.codec = "Opus"
+	// The codecs string of Opus in ISOBMFF is "opus", in lower case, also in
+	// the WebCodecs registry. "Opus" is the sample entry 4CC only, and a
+	// browser refuses an MSE SourceBuffer of codecs="Opus" for this stream.
+	od.codec = "opus"
 	return od, nil
 }
 
