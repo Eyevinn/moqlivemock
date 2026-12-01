@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- mlmpub's CMSF catalogs leave out `certURL` (and `laURL`) for a DRM system that has none, instead of
+  signaling an empty `{}` that is not a valid URL object.
+
 ## [0.20.0] - 2026-12-01
 
 mlmpub's catalogs follow MSF draft-02 and LOCMAF packaging version 0.4, which a player

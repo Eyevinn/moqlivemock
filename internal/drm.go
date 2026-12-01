@@ -78,12 +78,8 @@ func ConfigureDRMFromFile(configpath string) (*DRMInfo, error) {
 		}
 		drmSystems = append(drmSystems, DRMSystem{
 			SystemID: sysID,
-			LaURL: &DRMService{
-				URL: URL.LaURL,
-			},
-			CertURL: &DRMService{
-				URL: URL.CertificateURL,
-			},
+			LaURL:    drmService(URL.LaURL),
+			CertURL:  drmService(URL.CertificateURL),
 		})
 	}
 	var contentProtections []ContentProtection
@@ -119,6 +115,15 @@ func ConfigureDRMFromFile(configpath string) (*DRMInfo, error) {
 		cenc:               cenc,
 	}, nil
 
+}
+
+// drmService returns the catalog URL object for url, or nil when url is empty,
+// so that the field is left out of the catalog: a CMSF URL object must carry a url.
+func drmService(url string) *DRMService {
+	if url == "" {
+		return nil
+	}
+	return &DRMService{URL: url}
 }
 
 // ParseCENCflags converts the string CENC-related parameters into a ClearKey-compliant *DRMInfo struct.
