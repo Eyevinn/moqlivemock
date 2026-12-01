@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Eyevinn/locmaf"
@@ -426,6 +427,36 @@ func TestCreateProtectedTracksDoesNotMutateOriginalTrackInit(t *testing.T) {
 	protectedVideoInit, err := protectedVideo.SpecData.GenCMAFInitData()
 	require.NoError(t, err)
 	require.NotEqual(t, videoInitBefore, protectedVideoInit, "protected track should have modified init data")
+}
+
+// TestCMSFCatalogOpusCodec checks that the CMAF and LOCMAF Opus tracks carry
+// the codecs string "opus", which MSE accepts, and not the sample entry 4CC
+// "Opus", which the init segment keeps.
+func TestCMSFCatalogOpusCodec(t *testing.T) {
+	asset, err := LoadAsset("../assets/test10s", 1, 1)
+	require.NoError(t, err)
+	cat, err := asset.GenCMAFCatalogEntry("cmsf/clear", ProtectionNone, 0)
+	require.NoError(t, err)
+
+	opusTracks := 0
+	for i := range cat.Tracks {
+		tr := &cat.Tracks[i]
+		if !strings.Contains(tr.Name, "opus") {
+			continue
+		}
+		opusTracks++
+		assert.Equal(t, "opus", tr.Codec, tr.Name)
+		initData, ok := cat.InitDataFor(tr)
+		require.True(t, ok, tr.Name)
+		raw, err := base64.StdEncoding.DecodeString(initData)
+		require.NoError(t, err)
+		f, err := mp4.DecodeFileSR(bits.NewFixedSliceReader(raw))
+		require.NoError(t, err)
+		sampleEntry, err := f.Init.Moov.Trak.Mdia.Minf.Stbl.Stsd.GetSampleDescription(0)
+		require.NoError(t, err)
+		assert.Equal(t, "Opus", sampleEntry.Type(), tr.Name)
+	}
+	assert.Equal(t, 4, opusTracks, "two Opus renditions, each as CMAF and LOCMAF")
 }
 
 // TestUnifiedCatalogSharesInitData verifies that the CMAF and LOCMAF variants
