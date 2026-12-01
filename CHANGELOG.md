@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.20.0] - 2026-12-01
 
 mlmpub's catalogs follow MSF draft-02 and LOCMAF packaging version 0.4, which a player
-has to read; warp-player v0.17.0 rejects them. mlmsub receives draft-02 catalogs, delta
-updates and LOC tracks in either stream mapping, and CMSF Opus now plays in browsers.
+has to read: pair it with warp-player v0.18.0, as v0.17.0 rejects them. mlmsub receives
+draft-02 catalogs, delta updates and LOC tracks in either stream mapping, and CMSF Opus
+now plays in browsers.
 
 ### Changed
 
