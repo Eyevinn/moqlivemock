@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CMSF catalogs give Opus tracks the codecs string `opus`, not the sample entry type `Opus`, which browsers
   refuse for an MSE SourceBuffer.
+- mlmsub decodes each LOCMAF object against the state of its own group, so groups that interleave on arrival
+  decode right, and it skips an object it cannot decode instead of ending the track.
 - mlmrel caps each subscriber's queue in bytes too (`-queue-mib`, default 16), so large
   objects cannot pile up for a slow subscriber; one that falls further behind skips to the next group.
 
