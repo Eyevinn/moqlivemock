@@ -55,7 +55,7 @@ const (
 // cta608CC1Eng is the catalog accessibility descriptor advertised on a video
 // track when in-band CTA-608 captions are enabled for it. It signals a single
 // CEA-608 service, CC1, in English, using the SCTE DASH accessibility scheme
-// (draft-ietf-moq-msf-01 Section 5.2.44). It is shared by both the CMAF and
+// (draft-ietf-moq-msf-02 Section 5.2.44). It is shared by both the CMAF and
 // LOCMAF variants of a captioned rendition; treat it as read-only.
 var cta608CC1Eng = []Accessibility{{Scheme: "urn:scte:dash:cc:cea-608:2015", Value: "CC1=eng"}}
 
@@ -671,14 +671,14 @@ const LocmafPackagingMetadata = "version=" + locmaf.Version
 
 // GenCMAFCatalogEntry generates a unified MSF/CMSF catalog entry for this asset,
 // populating all available fields.
-// Conforms to draft-ietf-moq-msf-01 and draft-ietf-moq-cmsf-00, except for the
+// Conforms to draft-ietf-moq-msf-02 and draft-ietf-moq-cmsf-00, except for the
 // extra contentProtection field.
 //
 // Each media rendition is published in BOTH packagings: a CMAF track named
 // <name> and a LOCMAF track named <name>_locmaf, as alternates in the
 // same altGroup. Because LOCMAF init data is the raw CMAF init segment,
 // both tracks reference a single shared entry in the catalog InitDataList via
-// initRef (draft-ietf-moq-msf-01 Section 5.1.7 / 5.2.13). Subtitle tracks
+// initRef (draft-ietf-moq-msf-02 Section 5.1.7 / 5.2.14). Subtitle tracks
 // are published in both packagings too.
 //
 // The namespace parameter sets the Track.Namespace field in each catalog track entry.
@@ -881,7 +881,7 @@ func (a *Asset) GenCMAFCatalogEntry(namespace string, prot ProtectionType,
 	}
 
 	cat := &Catalog{
-		Version:      "draft-01",
+		Version:      MSFVersion,
 		GeneratedAt:  &generatedAtMS,
 		Tracks:       tracks,
 		InitDataList: initDataList,
@@ -900,7 +900,7 @@ func (a *Asset) GenCMAFCatalogEntry(namespace string, prot ProtectionType,
 }
 
 // GenLOCCatalogEntry generates an MSF catalog with LOC packaging for this asset.
-// Conforms to draft-ietf-moq-msf-01 with packaging="loc" per draft-ietf-moq-loc-05.
+// Conforms to draft-ietf-moq-msf-02 with packaging="loc" per draft-ietf-moq-loc-05.
 //
 // Only AVC/HEVC/AV1 video and AAC/Opus audio tracks with ProtectionNone are
 // included. No initData is set (LOC sends video config in-band with keyframes).
@@ -1021,7 +1021,7 @@ func (a *Asset) GenLOCCatalogEntry(generatedAtMS int64) (*Catalog, error) {
 	}
 
 	cat := &Catalog{
-		Version:     "draft-01",
+		Version:     MSFVersion,
 		GeneratedAt: &generatedAtMS,
 		Tracks:      tracks,
 	}

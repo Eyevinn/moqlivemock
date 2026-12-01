@@ -430,7 +430,7 @@ func TestCreateProtectedTracksDoesNotMutateOriginalTrackInit(t *testing.T) {
 
 // TestUnifiedCatalogSharesInitData verifies that the CMAF and LOCMAF variants
 // of each rendition reference a single shared entry in the InitDataList
-// (draft-ietf-moq-msf-01 initRef), and that every initRef resolves.
+// (draft-ietf-moq-msf-02 initRef), and that every initRef resolves.
 func TestUnifiedCatalogSharesInitData(t *testing.T) {
 	asset, err := LoadAsset("../assets/test10s", 1, 1)
 	require.NoError(t, err)
@@ -438,6 +438,7 @@ func TestUnifiedCatalogSharesInitData(t *testing.T) {
 	cat, err := asset.GenCMAFCatalogEntry("cmsf/clear", ProtectionNone, 1234567890000)
 	require.NoError(t, err)
 	require.NotEmpty(t, cat.Tracks)
+	assert.Equal(t, "draft-02", cat.Version)
 
 	// Locate a CMAF video track and its LOCMAF counterpart.
 	var cmafVideo, locmafVideo *Track

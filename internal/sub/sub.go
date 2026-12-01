@@ -446,7 +446,7 @@ type catalogReader interface {
 // fills may open no fill stream at all, and then nothing would end the wait.
 const fillWait = 3 * time.Second
 
-// joiningCatalog retrieves the catalog the spec-recommended way (MSF draft-01
+// joiningCatalog retrieves the catalog the spec-recommended way (MSF draft-02
 // §5): a SUBSCRIBE for what is published from now on, plus the current Group
 // up to the live edge. The latter is object 0 of the current group, the full
 // catalog, and any deltas after it. The SUBSCRIBE then carries subsequent
