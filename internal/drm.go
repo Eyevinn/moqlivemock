@@ -13,7 +13,21 @@ import (
 	"github.com/Eyevinn/mp4ff/mp4"
 )
 
-const CommonSystemID = "1077efec-c0b2-4d02-ace3-3c1e52e2fb4b" //https://www.w3.org/TR/eme-initdata-cenc/#clear-key
+// ClearKeySystemID is the DASH-IF Clear Key system ID (DASH-IF IOP Part 6,
+// clause 8), which identifies a ClearKey (ECCP) entry in a CMSF catalog.
+const ClearKeySystemID = "e2719d58-a985-b3c9-781a-b030af78d30e"
+
+// CommonSystemID is the W3C Common SystemID of the ClearKey pssh box
+// (https://www.w3.org/TR/eme-initdata-cenc/#common-system). It identifies a
+// pssh box format that any DRM system can use, not a DRM system.
+const CommonSystemID = "1077efec-c0b2-4d02-ace3-3c1e52e2fb4b"
+
+// IsClearKeySystemID reports whether a catalog systemID identifies ClearKey:
+// the DASH-IF Clear Key system ID, or the Common SystemID that catalogs
+// following the earlier CMSF text use instead.
+func IsClearKeySystemID(id string) bool {
+	return id == ClearKeySystemID || id == CommonSystemID
+}
 
 var drmSystemIDs = map[string]string{
 	"widevine":  "edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
@@ -193,7 +207,7 @@ func ParseCENCflags(scheme, kidStr, keyStr, ivStr, laURL string) (*DRMInfo, erro
 		return nil, fmt.Errorf("failed to encode pssh box: %w", err)
 	}
 	drmSystem := DRMSystem{
-		SystemID: psshBox.SystemID.String(),
+		SystemID: ClearKeySystemID,
 		LaURL:    license,
 		Pssh:     base64.RawStdEncoding.EncodeToString(sw.Bytes()),
 	}
