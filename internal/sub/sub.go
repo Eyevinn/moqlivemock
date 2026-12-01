@@ -203,19 +203,24 @@ func (h *Handler) handle(ctx context.Context, conn moqtransport.Connection) {
 
 		var protectedMoov *mp4.MoovBox
 		if track.Packaging == "locmaf" {
-			// "locmaf" is LOCMAF v0.2, which ships uncompressed CMAF init
-			// in the catalog — no translation needed downstream, but we
-			// still need to extract the moov for CENC tracks so the
-			// decrypt pipeline can pick up the tenc defaults / KID.
-			if track.LocmafVersion != "" && track.LocmafVersion != locmaf.Version {
-				slog.Error("unsupported locmaf version", "version", track.LocmafVersion,
-					"supported", []string{locmaf.Version})
-				return
+			// A LOCMAF track ships uncompressed CMAF init in the catalog —
+			// no translation needed downstream, but we still need to
+			// extract the moov for CENC tracks so the decrypt pipeline can
+			// pick up the tenc defaults / KID.
+			//
+			// Only a track of the packaging version the locmaf module
+			// implements is usable, and one that signals no version must
+			// not be subscribed to. Skip any other, so that the catalog's
+			// other packagings of the same source stay selectable.
+			if v, ok := track.LocmafPackagingVersion(); !ok || v != locmaf.Version {
+				slog.Warn("skipping LOCMAF track of unsupported version", "track", track.Name,
+					"version", v, "supported", locmaf.Version)
+				continue
 			}
 			if len(track.ContentProtectionRefIDs) > 0 {
 				init, perr := parseCMAFInit(initData)
 				if perr != nil {
-					slog.Error("failed to parse v0.2 locmaf init", "error", perr)
+					slog.Error("failed to parse LOCMAF init", "error", perr)
 					return
 				}
 				protectedMoov = init.Moov

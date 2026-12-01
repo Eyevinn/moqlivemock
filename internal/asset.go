@@ -664,6 +664,11 @@ func (a *Asset) setLoopDuration() error {
 // to resolve the underlying content track.
 const LocmafTrackSuffix = "_locmaf"
 
+// LocmafPackagingMetadata is the packagingMetadata of every "locmaf" track
+// in the catalog: the version key carries the LOCMAF packaging version that
+// the locmaf module implements (draft-einarsson-moq-locmaf-02).
+const LocmafPackagingMetadata = "version=" + locmaf.Version
+
 // GenCMAFCatalogEntry generates a unified MSF/CMSF catalog entry for this asset,
 // populating all available fields.
 // Conforms to draft-ietf-moq-msf-01 and draft-ietf-moq-cmsf-00, except for the
@@ -811,7 +816,7 @@ func (a *Asset) GenCMAFCatalogEntry(namespace string, prot ProtectionType,
 			locmafTrack := base
 			locmafTrack.Name = ct.Name + LocmafTrackSuffix
 			locmafTrack.Packaging = "locmaf"
-			locmafTrack.LocmafVersion = locmaf.Version
+			locmafTrack.PackagingMetadata = LocmafPackagingMetadata
 			locmafTrack.Bitrate = &locmafBitrate
 
 			tracks = append(tracks, cmafTrack, locmafTrack)
@@ -869,7 +874,7 @@ func (a *Asset) GenCMAFCatalogEntry(namespace string, prot ProtectionType,
 		locmafTrack := base
 		locmafTrack.Name = st.Name + LocmafTrackSuffix
 		locmafTrack.Packaging = "locmaf"
-		locmafTrack.LocmafVersion = locmaf.Version
+		locmafTrack.PackagingMetadata = LocmafPackagingMetadata
 		locmafTrack.Bitrate = &locmafBitrate
 
 		tracks = append(tracks, cmafTrack, locmafTrack)
@@ -1060,7 +1065,14 @@ func calcCmafBitrate(ct *ContentTrack) (int, error) {
 // (using adjacent samples from the start of the loop) and amortises the
 // per-group full moof over a 1-second group of subsequent delta moofs. The
 // full moof happens once per MoQ group; deltas happen every other object.
+//
+// Both chunks carry the same mfhd sequence number, as the chunks of a MoQ
+// group do: mlmpub numbers each chunk with its group number, which only the
+// full header carries.
 func calcLocmafBitrate(ct *ContentTrack) (int, error) {
+	// A group number of today's magnitude (wall-clock seconds since the
+	// epoch), whose vi64 is 5 bytes long like that of a live group.
+	const refGroupNr = 1 << 30
 	batch := ct.SampleBatch
 	if batch <= 0 {
 		batch = 1
@@ -1072,11 +1084,11 @@ func calcLocmafBitrate(ct *ContentTrack) (int, error) {
 		return int(ct.SampleBitrate), nil
 	}
 	state := locmaf.NewState()
-	fullChunk, err := ct.GenLocmafChunk(0, 0, uint64(batch), state, nil, nil, nil)
+	fullChunk, err := ct.GenLocmafChunk(refGroupNr, 0, uint64(batch), state, nil, nil, nil)
 	if err != nil {
 		return 0, fmt.Errorf("measure LOCMAF full chunk for %s: %w", ct.Name, err)
 	}
-	deltaChunk, err := ct.GenLocmafChunk(1, uint64(batch), 2*uint64(batch), state, nil, nil, nil)
+	deltaChunk, err := ct.GenLocmafChunk(refGroupNr, uint64(batch), 2*uint64(batch), state, nil, nil, nil)
 	if err != nil {
 		return 0, fmt.Errorf("measure LOCMAF delta chunk for %s: %w", ct.Name, err)
 	}

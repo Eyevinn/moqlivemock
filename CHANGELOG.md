@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- LOCMAF packaging version 0.4 (locmaf v0.3.0, draft-einarsson-moq-locmaf-02): `locmaf` tracks signal it as
+  `"packagingMetadata": "version=0.4"` instead of `locmafVersion`, and carry the `mfhd` sequence number.
+- mp4ff v0.62.0.
+- mlmsub skips a `locmaf` track of another version, or one without a version, instead of ending the session.
+
 ### Fixed
 
 - mlmrel caps each subscriber's queue in bytes too (`-queue-mib`, default 16), so large

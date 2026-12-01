@@ -160,13 +160,15 @@ LOCMAF variant is offered for the encrypted `mlm/cmsf/drm-{scheme}` and
 
 The codec is **not** implemented in this repository. Encode/decode comes from
 the reusable Go module
-[github.com/Eyevinn/locmaf](https://github.com/Eyevinn/locmaf), and the catalog
-advertises `locmafVersion` from `locmaf.Version` (currently **0.3**). `mlmpub`
-encodes each chunk with `locmaf.EncodeCanonical`; `mlmsub` expands received
-Objects back to CMAF with `locmaf.Decode` + `locmaf.ReconstructCanonical` and
-rejects tracks whose `locmafVersion` it does not implement. One packaging
-version is supported at a time — v0.2 remains reachable at the `locmaf-v0.2`
-tag.
+[github.com/Eyevinn/locmaf](https://github.com/Eyevinn/locmaf), and each
+`locmaf` track advertises the packaging version from `locmaf.Version`
+(currently **0.4**) as the `version` key of its `packagingMetadata`
+(`"packagingMetadata": "version=0.4"`). `mlmpub` encodes each chunk with
+`locmaf.EncodeCanonical`; `mlmsub` expands received Objects back to CMAF with
+`locmaf.Decode` + `locmaf.ReconstructCanonical` and skips `locmaf` tracks of
+any other version, including 0.3 tracks, which signal their version in the
+older `locmafVersion` field. One packaging version is supported at a time —
+v0.2 remains reachable at the `locmaf-v0.2` tag.
 
 The normative wire format is specified by the IETF draft
 [draft-einarsson-moq-locmaf](https://datatracker.ietf.org/doc/draft-einarsson-moq-locmaf/);
