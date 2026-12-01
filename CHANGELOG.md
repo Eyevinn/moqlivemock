@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-01
+
+mlmpub signals ClearKey (ECCP) with the DASH-IF Clear Key system ID: pair it with
+warp-player v0.18.1, as v0.18.0 does not play its ECCP namespaces. CMSF catalogs no
+longer signal an empty `certURL`, and mlmsub reads ClearKey entries with either ID.
+
 ### Changed
 
 - mlmpub signals ClearKey (ECCP) with the DASH-IF Clear Key system ID `e2719d58-…` instead of the W3C Common
-  SystemID `1077efec-…`, which stays in the `pssh` box. Pair it with a warp-player that accepts both IDs.
+  SystemID `1077efec-…`, which stays in the `pssh` box. Pair it with warp-player v0.18.1, which accepts both IDs.
 
 ### Fixed
 
@@ -954,7 +960,8 @@ Full [MOQ Transport draft-14][moqt-d14] compliance release.
 
 - initial version of the repo
 
-[Unreleased]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.18.0...v0.19.0
