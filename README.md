@@ -192,6 +192,14 @@ which has no fills, a SUBSCRIBE plus a relative joining FETCH at offset 0. The
 `mlmsub -catalog-mode` flag selects the strategy: `joining` (default),
 `subscribe` (legacy plain SUBSCRIBE), or `fetch` (legacy standalone FETCH).
 
+The client reads catalogs of MSF `draft-02` and `draft-01` (also written `"1"`)
+and refuses any other version. It applies a delta update to the catalog of its
+group, and ignores catalog objects of a group older than the catalog in effect.
+A track that declares a `namespace` is subscribed to under it rather than the
+catalog's. A LOC track may carry each object in a subgroup of its own
+(draft-02's `object` stream mapping), so the client puts LOC objects back in
+order, and gives up on a missing one once 32 later objects wait.
+
 The bundled `mlmsub` client connects to a single namespace (default:
 `mlm/cmsf/clear`, configurable via `-namespace`, whose `/` separates the fields
 of the namespace tuple). It subscribes to the first video and audio track
