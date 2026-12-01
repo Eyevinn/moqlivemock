@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-01
+
+mlmpub's catalogs follow MSF draft-02 and LOCMAF packaging version 0.4, which a player
+has to read; warp-player v0.17.0 rejects them. mlmsub receives draft-02 catalogs, delta
+updates and LOC tracks in either stream mapping, and CMSF Opus now plays in browsers.
+
 ### Changed
 
 - MSF and CMSF catalogs follow [MSF draft-02][msf-02] and signal `"version": "draft-02"`.
@@ -936,7 +942,8 @@ Full [MOQ Transport draft-14][moqt-d14] compliance release.
 
 - initial version of the repo
 
-[Unreleased]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.17.0...v0.18.0
