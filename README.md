@@ -119,7 +119,7 @@ CMAF track and a LOCMAF track `<name>_locmaf`.
 ### LOC (`mlm/msf/clear`)
 
 The LOC namespace uses MSF with `packaging=loc` per
-[draft-ietf-moq-msf-00][MSF] and [draft-ietf-moq-loc][LOC]. Objects carry
+[draft-ietf-moq-msf-02][MSF] and [draft-ietf-moq-loc][LOC]. Objects carry
 raw codec bitstream — AVC as length-prefixed NALUs and AAC as raw frames —
 without any container framing.
 
@@ -185,7 +185,7 @@ subscribes to the media tracks listed in that catalog. For moq-mi there is no
 catalog, so the client subscribes directly to the fixed track names.
 
 By default the client joins the catalog track at its current group, per
-[draft-ietf-moq-msf-01][msf-01] §5, so it gets the latest catalog group aligned
+[draft-ietf-moq-msf-02][MSF] §5, so it gets the latest catalog group aligned
 to the live edge in a single round-trip. On draft-22 that is a SUBSCRIBE that
 starts at the Next Object and carries a fill of the current group; on draft-18,
 which has no fills, a SUBSCRIBE plus a relative joining FETCH at offset 0. The
@@ -626,7 +626,7 @@ Contact [sales@eyevinn.se](mailto:sales@eyevinn.se) if you are interested.
 Want to know more about Eyevinn and how it is to work here. Contact us at work@eyevinn.se!
 
 [moqt]: https://datatracker.ietf.org/doc/draft-ietf-moq-transport/
-[MSF]: https://datatracker.ietf.org/doc/html/draft-ietf-moq-msf-00
+[MSF]: https://datatracker.ietf.org/doc/html/draft-ietf-moq-msf-02
 [CMSF]: https://datatracker.ietf.org/doc/html/draft-ietf-moq-cmsf-00
 [LOC]: https://datatracker.ietf.org/doc/draft-ietf-moq-loc/
 [RFC9626]: https://www.rfc-editor.org/rfc/rfc9626

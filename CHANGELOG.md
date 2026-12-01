@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- MSF and CMSF catalogs follow [MSF draft-02][msf-02] and signal `"version": "draft-02"`.
+  A player that accepts only `draft-01` catalogs rejects them.
 - LOCMAF packaging version 0.4 (locmaf v0.3.0, draft-einarsson-moq-locmaf-02): `locmaf` tracks signal it as
   `"packagingMetadata": "version=0.4"` instead of `locmafVersion`, and carry the `mfhd` sequence number.
 - mp4ff v0.64.0.
@@ -957,6 +959,7 @@ Full [MOQ Transport draft-14][moqt-d14] compliance release.
 [catalog]: https://moq-wg.github.io/warp-streaming-format/draft-ietf-moq-warp.html
 [msf-00]: https://datatracker.ietf.org/doc/draft-ietf-moq-msf/00/
 [msf-01]: https://datatracker.ietf.org/doc/draft-ietf-moq-msf/01/
+[msf-02]: https://datatracker.ietf.org/doc/draft-ietf-moq-msf/02/
 [loc]: https://datatracker.ietf.org/doc/html/draft-mzanaty-moq-loc
 [loc-04]: https://datatracker.ietf.org/doc/draft-ietf-moq-loc/04/
 [moq-mi]: https://datatracker.ietf.org/doc/html/draft-cenzano-moq-media-interop

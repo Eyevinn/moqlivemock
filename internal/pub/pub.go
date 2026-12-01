@@ -331,7 +331,7 @@ func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.Subscrib
 		if track == "catalog" {
 			// Advertise the catalog's largest location so subscribers can
 			// resolve a relative Joining FETCH (offset 0) against this
-			// subscription per MSF draft-01 §5. The catalog is a single full
+			// subscription per MSF draft-02 §5. The catalog is a single full
 			// object at {group:0, object:0}. We still write object 0 on the
 			// subscription below for backward compatibility with
 			// subscribe-only clients; joining clients dedupe it against the

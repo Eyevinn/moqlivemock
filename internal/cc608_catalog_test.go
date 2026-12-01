@@ -12,7 +12,7 @@ import (
 // requireCC608Accessibility asserts that tr advertises exactly one CTA-608
 // accessibility descriptor: the SCTE DASH CEA-608 scheme with the CC1/English
 // value. It is the wire-visible contract of the -cc608 feature at the catalog
-// level (draft-ietf-moq-msf-01 Section 5.2.44).
+// level (draft-ietf-moq-msf-02 Section 5.2.44).
 func requireCC608Accessibility(t *testing.T, tr *Track) {
 	t.Helper()
 	require.Lenf(t, tr.Accessibility, 1, "track %q accessibility count", tr.Name)

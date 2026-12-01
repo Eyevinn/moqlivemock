@@ -36,7 +36,7 @@ func TestCatalogGetTrackByName(t *testing.T) {
 
 func TestCatalogString(t *testing.T) {
 	cat := &Catalog{
-		Version: "draft-01",
+		Version: "draft-02",
 		Tracks: []Track{
 			{Name: "video", InitRef: "init-video"},
 			{Name: "audio", InitRef: "init-audio"},
@@ -65,9 +65,9 @@ func TestCatalogString(t *testing.T) {
 }
 
 func TestCatalogStringEmpty(t *testing.T) {
-	cat := &Catalog{Version: "draft-01"}
+	cat := &Catalog{Version: "draft-02"}
 	s := cat.String()
-	assert.True(t, strings.Contains(s, `"version": "draft-01"`))
+	assert.True(t, strings.Contains(s, `"version": "draft-02"`))
 }
 
 func TestTrackPackagingMetadataValue(t *testing.T) {

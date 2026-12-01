@@ -6,15 +6,18 @@ import (
 	"strings"
 )
 
+// MSFVersion is the catalog version mlmpub signals: draft-ietf-moq-msf-02,
+// written by the "draft-XX" convention of its Section 5.1.1.
+const MSFVersion = "draft-02"
+
 // Catalog represents the MSF JSON catalog as defined in
-// draft-ietf-moq-msf-01 (MOQT Streaming Format) and
+// draft-ietf-moq-msf-02 (MOQT Streaming Format) and
 // draft-ietf-moq-cmsf-00 (CMAF MOQT Streaming Format).
 // It provides information about the tracks being produced by an MSF publisher.
 type Catalog struct {
 	// Version specifies the version of MSF referenced by this catalog.
-	// Required field at the root level. Draft-01 makes this a JSON string
-	// and, per Section 5.1.1, recommends the "draft-XX" convention when
-	// running against IETF Internet-Draft releases (here "draft-01").
+	// Required field at the root level, a JSON string (Section 5.1.1).
+	// mlmpub sets MSFVersion.
 	Version string `json:"version"`
 
 	// GeneratedAt is the wallclock time at which this catalog was generated,
@@ -28,7 +31,7 @@ type Catalog struct {
 	IsComplete bool `json:"isComplete,omitempty"`
 
 	// DeltaUpdate is an ordered array of operations to apply to the catalog
-	// (draft-ietf-moq-msf-01 Section 5.1.6). Optional field at the root level,
+	// (draft-ietf-moq-msf-02 Section 5.1.6). Optional field at the root level,
 	// only used in delta updates.
 	DeltaUpdate []DeltaOperation `json:"deltaUpdate,omitempty"`
 
@@ -37,7 +40,7 @@ type Catalog struct {
 	Tracks []Track `json:"tracks,omitempty"`
 
 	// InitDataList holds initialization data referenced by tracks via InitRef
-	// (draft-ietf-moq-msf-01 Section 5.1.7). Two tracks (e.g. a CMAF track and
+	// (draft-ietf-moq-msf-02 Section 5.1.7). Two tracks (e.g. a CMAF track and
 	// its LOCMAF counterpart) may reference the same entry.
 	// Optional field at the root level.
 	InitDataList []InitData `json:"initDataList,omitempty"`
@@ -50,20 +53,21 @@ type Catalog struct {
 }
 
 // DeltaOperation is a single delta-update operation
-// (draft-ietf-moq-msf-01 Section 5.1.6).
+// (draft-ietf-moq-msf-02 Section 5.1.6).
 type DeltaOperation struct {
-	// Op is the operation type: "add", "remove" or "clone".
+	// Op is the operation type: "add", "remove", "clone" or "update".
 	Op string `json:"op"`
 	// Tracks is the array of track objects the operation applies to.
 	Tracks []Track `json:"tracks"`
 }
 
 // InitData is an entry in the catalog-level InitDataList
-// (draft-ietf-moq-msf-01 Section 5.1.7).
+// (draft-ietf-moq-msf-02 Section 5.1.7).
 type InitData struct {
 	// ID is a reference to this initialization data, unique within the catalog.
 	ID string `json:"id"`
-	// Type is the type of reference. Currently only "inline" is defined.
+	// Type is the type of reference: "inline", "track-property" or
+	// "object-property". mlmpub uses only "inline".
 	Type string `json:"type"`
 	// Data holds the init payload as defined by Type. For "inline" it is
 	// Base64-encoded initialization data.
@@ -152,12 +156,15 @@ type Track struct {
 	// Required field at the track level.
 	Name string `json:"name"`
 
-	// Namespace is the namespace under which the track name is defined.
+	// Namespace is the namespace under which the track name is defined, its
+	// fields joined by '/' (draft-ietf-moq-msf-02 Section 5.2.2). It replaces,
+	// rather than extends, the namespace of the catalog track.
 	// Optional field at the track level.
 	Namespace string `json:"namespace,omitempty"`
 
 	// Packaging defines the type of payload encapsulation.
-	// Required field at the track level. MSF values: "loc", "mediatimeline", "eventtimeline".
+	// Required field at the track level. MSF values: "loc", "mediatimeline",
+	// "eventtimeline", "moqlog", "moqmetrics", "catalog".
 	// CMSF adds: "cmaf", a custom Low Overhead CMAF variant uses "locmaf".
 	Packaging string `json:"packaging"`
 
@@ -174,17 +181,18 @@ type Track struct {
 	LocmafVersion string `json:"locmafVersion,omitempty"`
 
 	// IsLive indicates whether new objects will be added to the track.
-	// Required field at the track level (MSF Section 5.1.15).
+	// Required field at the track level (draft-ietf-moq-msf-02 Section 5.2.8).
 	IsLive bool `json:"isLive"`
 
 	// TargetLatency is the target latency in milliseconds.
-	// Optional field at the track level. Must not be included if IsLive is false.
+	// Optional field at the track level. Ignored if IsLive is false.
 	TargetLatency *int `json:"targetLatency,omitempty"`
 
 	// Role defines the role of content carried by the track.
 	// Optional field at the track level. Reserved values include:
 	// "video", "audio", "subtitle", "caption", "audiodescription",
-	// "mediatimeline", "eventtimeline", "signlanguage".
+	// "mediatimeline", "eventtimeline", "signlanguage", "log", "metrics",
+	// "data".
 	Role string `json:"role,omitempty"`
 
 	// Label is a human-readable label for the track.
@@ -200,7 +208,7 @@ type Track struct {
 	AltGroup *int `json:"altGroup,omitempty"`
 
 	// InitRef points at the id field of an entry in the catalog-level
-	// InitDataList (draft-ietf-moq-msf-01 Section 5.2.13).
+	// InitDataList (draft-ietf-moq-msf-02 Section 5.2.14).
 	// Optional field at the track level.
 	InitRef string `json:"initRef,omitempty"`
 
@@ -217,7 +225,7 @@ type Track struct {
 	SpatialID *int `json:"spatialId,omitempty"`
 
 	// Codec defines the codec used to encode the track
-	// (draft-ietf-moq-msf-01 Section 5.2.18). Conditionally required: it
+	// (draft-ietf-moq-msf-02 Section 5.2.19). Conditionally required: it
 	// MUST be specified for tracks which have an inherent codec (e.g. audio
 	// and video tracks); not required for raw data tracks or event streams.
 	Codec string `json:"codec,omitempty"`
@@ -227,11 +235,11 @@ type Track struct {
 	Framerate *float64 `json:"framerate,omitempty"`
 
 	// Timescale is the number of time units that pass per second.
-	// Optional field at the track level (MSF Section 5.1.27).
+	// Optional field at the track level (draft-ietf-moq-msf-02 Section 5.2.22).
 	Timescale *int `json:"timescale,omitempty"`
 
 	// Bitrate defines the maximum bitrate of the track, expressed in bits
-	// per second (draft-ietf-moq-msf-01 Section 5.2.22, JSON key "bitrate").
+	// per second (draft-ietf-moq-msf-02 Section 5.2.23, JSON key "bitrate").
 	// Conditionally required: it MUST be specified for audio and video tracks.
 	Bitrate *int `json:"bitrate,omitempty"`
 
@@ -244,12 +252,12 @@ type Track struct {
 	Height *int `json:"height,omitempty"`
 
 	// SampleRate is the number of audio frame samples per second
-	// (draft-ietf-moq-msf-01 Section 5.2.28). Conditionally required: it
+	// (draft-ietf-moq-msf-02 Section 5.2.29). Conditionally required: it
 	// MUST accompany tracks for which audio codecs are specified.
 	SampleRate *int `json:"samplerate,omitempty"`
 
 	// ChannelConfig specifies the audio channel configuration
-	// (draft-ietf-moq-msf-01 Section 5.2.29). Conditionally required: it
+	// (draft-ietf-moq-msf-02 Section 5.2.30). Conditionally required: it
 	// MUST accompany tracks for which audio codecs are specified.
 	ChannelConfig string `json:"channelConfig,omitempty"`
 
@@ -283,14 +291,14 @@ type Track struct {
 	ContentProtectionRefIDs []string `json:"contentProtectionRefIDs,omitempty"`
 
 	// Accessibility describes accessibility features carried by the track as an
-	// array of {scheme, value} descriptors (draft-ietf-moq-msf-01 Section 5.2.44).
+	// array of {scheme, value} descriptors (draft-ietf-moq-msf-02 Section 5.2.44).
 	// Optional field at the track level; omitted when the track carries no such
 	// features. moqlivemock uses it to advertise in-band CTA-608 captions.
 	Accessibility []Accessibility `json:"accessibility,omitempty"`
 }
 
 // Accessibility is a single accessibility descriptor at the track level
-// (draft-ietf-moq-msf-01 Section 5.2.44): a scheme identifier and its value.
+// (draft-ietf-moq-msf-02 Section 5.2.44): a scheme identifier and its value.
 type Accessibility struct {
 	Scheme string `json:"scheme"`
 	Value  string `json:"value"`

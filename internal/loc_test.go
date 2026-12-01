@@ -10,6 +10,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestLOCCatalogRequiredFields checks every LOC track against the fields
+// draft-ietf-moq-msf-02 Section 5.2.4.1 requires for its (packaging, role)
+// pair, on top of the name, packaging and isLive every track carries.
+func TestLOCCatalogRequiredFields(t *testing.T) {
+	asset, err := LoadAsset("../assets/test10s", 1, 1)
+	require.NoError(t, err)
+	cat, err := asset.GenLOCCatalogEntry(1700000000000)
+	require.NoError(t, err)
+	require.NotEmpty(t, cat.Tracks)
+
+	for _, tr := range cat.Tracks {
+		assert.NotEmpty(t, tr.Name)
+		assert.Equal(t, "loc", tr.Packaging, tr.Name)
+		assert.NotEmpty(t, tr.Codec, tr.Name)
+		require.NotNil(t, tr.Bitrate, tr.Name)
+		assert.Positive(t, *tr.Bitrate, tr.Name)
+		switch tr.Role {
+		case "video":
+			require.NotNil(t, tr.Framerate, tr.Name)
+			assert.Positive(t, *tr.Framerate, tr.Name)
+		case "audio":
+			require.NotNil(t, tr.SampleRate, tr.Name)
+			assert.Positive(t, *tr.SampleRate, tr.Name)
+			assert.NotEmpty(t, tr.ChannelConfig, tr.Name)
+		default:
+			t.Errorf("track %s has role %q, want video or audio", tr.Name, tr.Role)
+		}
+	}
+}
+
 func TestGenLOCCatalogEntry(t *testing.T) {
 	asset, err := LoadAsset("../assets/test10s", 1, 1)
 	require.NoError(t, err)
@@ -19,7 +49,7 @@ func TestGenLOCCatalogEntry(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cat)
 
-	assert.Equal(t, "draft-01", cat.Version)
+	assert.Equal(t, "draft-02", cat.Version)
 	require.NotNil(t, cat.GeneratedAt)
 	assert.Equal(t, genAt, *cat.GeneratedAt)
 	require.NotEmpty(t, cat.Tracks)

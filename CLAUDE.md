@@ -67,7 +67,7 @@ Where the drafts differ for moqlivemock:
 ### Multi-Namespace Architecture
 
 mlmpub serves one or more namespaces. The CMSF namespaces carry a unified
-catalog (draft-ietf-moq-msf-01) filtered by protection type; LOC uses an MSF
+catalog (draft-ietf-moq-msf-02, `"version": "draft-02"`) filtered by protection type; LOC uses an MSF
 catalog; moq-mi is catalogless.
 
 A Track Namespace is a **tuple**, not a string (draft-18 Section 2.4.1), and a
@@ -96,11 +96,11 @@ Each rendition appears twice in a CMSF catalog: a CMAF track `<name>`
 (`packaging: "locmaf"`, `packagingMetadata: "version=<locmaf.Version>"`, currently "version=0.4"), as alternates in the same
 altGroup. Because LOCMAF init data is the raw CMAF init segment, both
 variants reference one shared entry in the catalog `initDataList` via `initRef`
-(draft-ietf-moq-msf-01). The serve path (`pub.PublishTrack`) picks the encoding
+(draft-ietf-moq-msf-02). The serve path (`pub.PublishTrack`) picks the encoding
 per track and strips the `_locmaf` suffix to resolve the underlying content
 track.
 
-Follow-up (not implemented): draft-ietf-moq-msf-01 §5.5/§12 define an OPTIONAL
+Follow-up (not implemented): draft-ietf-moq-msf-02 §5.5/§12.1 define an OPTIONAL
 `MSF_COMPRESSION` property to compress the catalog object payload. Catalogs are
 emitted uncompressed today, which is fully conformant; the shared-init dedup
 already removes most of the redundancy compression targets.
