@@ -73,9 +73,10 @@ func (h *Handler) decryptInit(track *internal.Track, initData string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("failed to decrypt init: %w", err)
 	}
+	cat := h.currentCatalog()
 	var clearKeyRefID string
 	for i, id := range track.ContentProtectionRefIDs {
-		if h.catalog.ContentProtections[i].DRMSystem.SystemID == internal.CommonSystemID {
+		if cat.ContentProtections[i].DRMSystem.SystemID == internal.CommonSystemID {
 			clearKeyRefID = id
 		}
 	}
@@ -99,7 +100,7 @@ func (h *Handler) decryptPayload(payload []byte, trackName string) ([]byte, erro
 // setClearKeyDecryptionKey parses the ContentProtections array and makes a ClearKey request.
 func (h *Handler) setClearKeyDecryptionKey(refID string) error {
 	var clearKeyProtection internal.ContentProtection
-	for _, cp := range h.catalog.ContentProtections {
+	for _, cp := range h.currentCatalog().ContentProtections {
 		if refID == cp.RefID {
 			clearKeyProtection = cp
 		}

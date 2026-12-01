@@ -2,13 +2,329 @@ package internal
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
 // MSFVersion is the catalog version mlmpub signals: draft-ietf-moq-msf-02,
 // written by the "draft-XX" convention of its Section 5.1.1.
 const MSFVersion = "draft-02"
+
+// SupportedMSFVersions are the catalog versions ParseCatalog accepts.
+// Section 5.1.1 forbids a subscriber to parse any other. Draft-01 is still
+// read, in both its spellings: its Section 5.1.1 prose asks for "draft-01",
+// while its examples write "1".
+var SupportedMSFVersions = []string{MSFVersion, "draft-01", "1"}
+
+// maxNamespaceFields is the most Track Namespace Fields a catalog namespace
+// may yield (draft-ietf-moq-msf-02 Section 5.2.2).
+const maxNamespaceFields = 32
+
+// ValidateCatalogNamespace checks a catalog namespace string against
+// draft-ietf-moq-msf-02 Section 5.2.2: 1 to 32 fields separated by '/', none
+// of them empty. A parser must treat a catalog with any other namespace value
+// as invalid.
+func ValidateCatalogNamespace(ns string) error {
+	if ns == "" {
+		return errors.New("empty namespace")
+	}
+	fields := strings.Split(ns, "/")
+	if len(fields) > maxNamespaceFields {
+		return fmt.Errorf("namespace %q has %d fields, more than %d", ns, len(fields), maxNamespaceFields)
+	}
+	if slices.Contains(fields, "") {
+		return fmt.Errorf("namespace %q has an empty field", ns)
+	}
+	return nil
+}
+
+// IsDeltaUpdate reports whether a catalog object payload is a delta update,
+// that is, has a deltaUpdate field (draft-ietf-moq-msf-02 Section 5.1.6).
+// A payload that is not a JSON object is reported as not a delta, so that
+// ParseCatalog is the one to reject it.
+func IsDeltaUpdate(payload []byte) bool {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &root); err != nil {
+		return false
+	}
+	_, ok := root["deltaUpdate"]
+	return ok
+}
+
+// ParseCatalog parses an independent catalog object. namespace is the
+// namespace of the catalog track, '/'-joined, which a track without a
+// namespace of its own inherits.
+//
+// It rejects what draft-ietf-moq-msf-02 makes invalid: a version outside
+// SupportedMSFVersions (Section 5.1.1), a missing tracks array (Section
+// 5.1.4), a track without a name (Section 5.2.3), a malformed namespace
+// (Section 5.2.2) and two tracks with the same Full Track Name.
+func ParseCatalog(payload []byte, namespace string) (*Catalog, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &root); err != nil {
+		return nil, err
+	}
+	if _, ok := root["deltaUpdate"]; ok {
+		return nil, errors.New("catalog is a delta update, not an independent catalog")
+	}
+	version, ok, err := stringField(root, "version")
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errors.New("catalog has no version")
+	}
+	if !slices.Contains(SupportedMSFVersions, version) {
+		return nil, fmt.Errorf("unsupported MSF catalog version %q (supported: %s)",
+			version, strings.Join(SupportedMSFVersions, ", "))
+	}
+	rawTracks, ok := root["tracks"]
+	if !ok {
+		return nil, errors.New("catalog has no tracks array")
+	}
+	var tracks []trackFields
+	if err := json.Unmarshal(rawTracks, &tracks); err != nil {
+		return nil, fmt.Errorf("tracks: %w", err)
+	}
+	if err := checkTracks(tracks, namespace); err != nil {
+		return nil, err
+	}
+	var cat Catalog
+	if err := json.Unmarshal(payload, &cat); err != nil {
+		return nil, err
+	}
+	return &cat, nil
+}
+
+// ApplyDelta returns the catalog that results from applying a delta update
+// to c (draft-ietf-moq-msf-02 Sections 5.1.6 and 5.3). c itself is left
+// unchanged. namespace is the namespace of the catalog track, '/'-joined:
+// tracks without a namespace inherit it, and so does the parent of a clone
+// or update operation without a parentNamespace.
+//
+// The operations are applied in order. A delta update must carry deltaUpdate
+// with at least one operation, and generatedAt, and nothing else at the root.
+// Any illogical operation (adding a track that exists, removing or updating
+// one that does not, cloning to a name in use) makes the whole update
+// invalid, and an error is returned.
+func (c *Catalog) ApplyDelta(payload []byte, namespace string) (*Catalog, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &root); err != nil {
+		return nil, err
+	}
+	rawOps, ok := root["deltaUpdate"]
+	if !ok {
+		return nil, errors.New("not a delta update: no deltaUpdate field")
+	}
+	for key := range root {
+		if key != "deltaUpdate" && key != "generatedAt" {
+			return nil, fmt.Errorf("delta update carries root field %q", key)
+		}
+	}
+	rawGeneratedAt, ok := root["generatedAt"]
+	if !ok {
+		return nil, errors.New("delta update has no generatedAt")
+	}
+	var generatedAt int64
+	if err := json.Unmarshal(rawGeneratedAt, &generatedAt); err != nil {
+		return nil, fmt.Errorf("generatedAt: %w", err)
+	}
+	var ops []struct {
+		Op     string        `json:"op"`
+		Tracks []trackFields `json:"tracks"`
+	}
+	if err := json.Unmarshal(rawOps, &ops); err != nil {
+		return nil, fmt.Errorf("deltaUpdate: %w", err)
+	}
+	if len(ops) == 0 {
+		return nil, errors.New("delta update has no operations")
+	}
+
+	tracks, err := c.trackFieldsList()
+	if err != nil {
+		return nil, err
+	}
+	for i, op := range ops {
+		for _, t := range op.Tracks {
+			tracks, err = applyDeltaOp(tracks, op.Op, t, namespace)
+			if err != nil {
+				return nil, fmt.Errorf("deltaUpdate[%d] %q: %w", i, op.Op, err)
+			}
+		}
+	}
+	if err := checkTracks(tracks, namespace); err != nil {
+		return nil, err
+	}
+
+	encoded, err := json.Marshal(tracks)
+	if err != nil {
+		return nil, err
+	}
+	out := *c
+	out.Tracks = nil
+	if err := json.Unmarshal(encoded, &out.Tracks); err != nil {
+		return nil, err
+	}
+	out.GeneratedAt = &generatedAt
+	out.DeltaUpdate = nil
+	return &out, nil
+}
+
+// trackFields is a track object as JSON members, so that a delta update can
+// tell the fields a track object declares from those it leaves out.
+type trackFields map[string]json.RawMessage
+
+// trackFieldsList returns c's tracks as trackFields.
+func (c *Catalog) trackFieldsList() ([]trackFields, error) {
+	encoded, err := json.Marshal(c.Tracks)
+	if err != nil {
+		return nil, err
+	}
+	var tracks []trackFields
+	if err := json.Unmarshal(encoded, &tracks); err != nil {
+		return nil, err
+	}
+	return tracks, nil
+}
+
+// applyDeltaOp applies one track object of a delta operation to tracks.
+func applyDeltaOp(tracks []trackFields, op string, t trackFields, namespace string) ([]trackFields, error) {
+	switch op {
+	case "add":
+		ns, name, err := fullTrackName(t, "namespace", "name", namespace)
+		if err != nil {
+			return nil, err
+		}
+		if findTrack(tracks, ns, name, namespace) >= 0 {
+			return nil, fmt.Errorf("track %s/%s already exists", ns, name)
+		}
+		return append(tracks, t), nil
+	case "remove":
+		for key := range t {
+			if key != "name" && key != "namespace" {
+				return nil, fmt.Errorf("track object to remove has field %q", key)
+			}
+		}
+		ns, name, err := fullTrackName(t, "namespace", "name", namespace)
+		if err != nil {
+			return nil, err
+		}
+		idx := findTrack(tracks, ns, name, namespace)
+		if idx < 0 {
+			return nil, fmt.Errorf("no track %s/%s to remove", ns, name)
+		}
+		return slices.Delete(tracks, idx, idx+1), nil
+	case "clone", "update":
+		ns, name, err := fullTrackName(t, "parentNamespace", "parentName", namespace)
+		if err != nil {
+			return nil, err
+		}
+		idx := findTrack(tracks, ns, name, namespace)
+		if idx < 0 {
+			return nil, fmt.Errorf("no parent track %s/%s", ns, name)
+		}
+		merged := make(trackFields, len(tracks[idx])+len(t))
+		for key, value := range tracks[idx] {
+			merged[key] = value
+		}
+		for key, value := range t {
+			if key != "parentName" && key != "parentNamespace" {
+				merged[key] = value
+			}
+		}
+		newNS, newName, err := fullTrackName(merged, "namespace", "name", namespace)
+		if err != nil {
+			return nil, err
+		}
+		if op == "update" {
+			tracks[idx] = merged
+			if other := findTrack(tracks, newNS, newName, namespace); other != idx {
+				return nil, fmt.Errorf("update renames %s/%s onto existing track %s/%s", ns, name, newNS, newName)
+			}
+			return tracks, nil
+		}
+		if _, ok := t["name"]; !ok {
+			return nil, fmt.Errorf("clone of %s/%s has no name", ns, name)
+		}
+		if findTrack(tracks, newNS, newName, namespace) >= 0 {
+			return nil, fmt.Errorf("clone of %s/%s to existing track %s/%s", ns, name, newNS, newName)
+		}
+		return append(tracks, merged), nil
+	default:
+		return nil, errors.New("unknown operation")
+	}
+}
+
+// fullTrackName returns the namespace and name a track object gives in the
+// fields nsKey and nameKey. A missing namespace is the catalog's namespace;
+// a missing or empty name is an error.
+func fullTrackName(t trackFields, nsKey, nameKey, namespace string) (string, string, error) {
+	name, ok, err := stringField(t, nameKey)
+	if err != nil {
+		return "", "", err
+	}
+	if !ok || name == "" {
+		return "", "", fmt.Errorf("track object has no %s", nameKey)
+	}
+	ns, ok, err := stringField(t, nsKey)
+	if err != nil {
+		return "", "", err
+	}
+	if !ok {
+		return namespace, name, nil
+	}
+	if err := ValidateCatalogNamespace(ns); err != nil {
+		return "", "", fmt.Errorf("%s: %w", nsKey, err)
+	}
+	return ns, name, nil
+}
+
+// findTrack returns the index of the track with Full Track Name (ns, name),
+// or -1. A track without a namespace has the catalog's namespace. Names and
+// namespaces compare byte for byte (draft-ietf-moq-msf-02 Section 11.2.2).
+func findTrack(tracks []trackFields, ns, name, namespace string) int {
+	for i, t := range tracks {
+		tns, tname, err := fullTrackName(t, "namespace", "name", namespace)
+		if err == nil && tns == ns && tname == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// checkTracks checks that every track has a name and a valid namespace, and
+// that no two tracks share a Full Track Name.
+func checkTracks(tracks []trackFields, namespace string) error {
+	seen := make(map[[2]string]bool, len(tracks))
+	for i, t := range tracks {
+		ns, name, err := fullTrackName(t, "namespace", "name", namespace)
+		if err != nil {
+			return fmt.Errorf("tracks[%d]: %w", i, err)
+		}
+		key := [2]string{ns, name}
+		if seen[key] {
+			return fmt.Errorf("tracks[%d]: Full Track Name %s/%s is not unique", i, ns, name)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+// stringField returns the string value of member key, and whether it is
+// present. A present member that is not a string is an error.
+func stringField(m map[string]json.RawMessage, key string) (string, bool, error) {
+	raw, ok := m[key]
+	if !ok {
+		return "", false, nil
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return "", true, fmt.Errorf("%s is not a string", key)
+	}
+	return s, true, nil
+}
 
 // Catalog represents the MSF JSON catalog as defined in
 // draft-ietf-moq-msf-02 (MOQT Streaming Format) and

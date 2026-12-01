@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MSF and CMSF catalogs follow [MSF draft-02][msf-02] and signal `"version": "draft-02"`.
   A player that accepts only `draft-01` catalogs rejects them.
+- mlmsub reads only `draft-02` and `draft-01` catalogs, applies delta updates (with draft-02's `update`), subscribes
+  to a track under its own `namespace`, and puts LOC objects back in order for draft-02's `object` stream mapping.
 - LOCMAF packaging version 0.4 (locmaf v0.3.0, draft-einarsson-moq-locmaf-02): `locmaf` tracks signal it as
   `"packagingMetadata": "version=0.4"` instead of `locmafVersion`, and carry the `mfhd` sequence number.
 - mp4ff v0.64.0.
