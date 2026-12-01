@@ -761,11 +761,14 @@ func (h *Handler) subscribeAndRead(ctx context.Context, s *moqtransport.Session,
 		return nil, err
 	}
 
-	locmafState := locmaf.NewState()
+	locmafGroups := newLocmafStates(locmafGroupStates)
+	// undecodableGroup is the last group a LOCMAF Object failed to decode
+	// in, so that its failures are reported once.
+	var undecodableGroup uint64
+	hasUndecodable := false
 	handleObject := func(o *moqtransport.Object) error {
 		locTsUs, hasLOCTs := locTimestampMicros(o.Properties)
 		if o.ObjectID == 0 {
-			locmafState = locmaf.NewState()
 			attrs := []any{
 				"track", trackname,
 				"groupID", o.GroupID,
@@ -792,10 +795,22 @@ func (h *Handler) subscribeAndRead(ctx context.Context, s *moqtransport.Session,
 
 		var err error
 		if track.Packaging == "locmaf" {
-			o.Payload, err = decompressLocmafObject(o.Payload, moov, locmafState)
+			o.Payload, err = decompressLocmafObject(o.Payload, moov, locmafGroups.get(o.GroupID, o.ObjectID))
 			if err != nil {
-				return fmt.Errorf("failed to decompress locmaf object at group %d object %d: %w",
-					o.GroupID, o.ObjectID, err)
+				// The group's state is now empty, so its delta headers fail
+				// until a full header comes. Skip them, rather than end
+				// the track: a subscription that starts within a group,
+				// or a group whose state was dropped, recovers at the next
+				// full header.
+				if !hasUndecodable || o.GroupID != undecodableGroup {
+					slog.Warn("skipping LOCMAF objects that cannot be decoded", "track", trackname,
+						"groupID", o.GroupID, "objectID", o.ObjectID, "error", err)
+					undecodableGroup, hasUndecodable = o.GroupID, true
+				} else {
+					slog.Debug("skipping LOCMAF object that cannot be decoded", "track", trackname,
+						"groupID", o.GroupID, "objectID", o.ObjectID, "error", err)
+				}
+				return nil
 			}
 			if o.Payload == nil {
 				return nil
