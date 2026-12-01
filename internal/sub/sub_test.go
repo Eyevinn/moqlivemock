@@ -16,7 +16,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestDecryptInitUpdatesCatalogTrack decrypts ECCP init data whose ClearKey
+// entry is signaled with the DASH-IF Clear Key system ID, as mlmpub does, and
+// with the Common SystemID of catalogs that follow the earlier CMSF text.
 func TestDecryptInitUpdatesCatalogTrack(t *testing.T) {
+	for _, systemID := range []string{internal.ClearKeySystemID, internal.CommonSystemID} {
+		t.Run(systemID, func(t *testing.T) { testDecryptInit(t, systemID) })
+	}
+}
+
+func testDecryptInit(t *testing.T, systemID string) {
 	const (
 		kidStr = "39112233445566778899aabbccddeeff"
 		keyStr = "40112233445566778899aabbccddeeff"
@@ -49,6 +58,16 @@ func TestDecryptInitUpdatesCatalogTrack(t *testing.T) {
 
 	catalog, err := asset.GenCMAFCatalogEntry("cmsf/eccp-cbcs", internal.ProtectionECCP, 0)
 	require.NoError(t, err)
+	require.Len(t, catalog.ContentProtections, 1)
+	require.Equal(t, internal.ClearKeySystemID, catalog.ContentProtections[0].DRMSystem.SystemID)
+	catalog.ContentProtections[0].DRMSystem.SystemID = systemID
+	// An entry the track does not reference comes first, so the ClearKey
+	// entry must be found by its refID, not by its position.
+	catalog.ContentProtections = append([]internal.ContentProtection{{
+		RefID:     "widevine",
+		Scheme:    "cbcs",
+		DRMSystem: &internal.DRMSystem{SystemID: "edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"},
+	}}, catalog.ContentProtections...)
 
 	var encryptedTrack *internal.Track
 	for i := range catalog.Tracks {

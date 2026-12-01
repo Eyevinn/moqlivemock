@@ -75,9 +75,11 @@ func (h *Handler) decryptInit(track *internal.Track, initData string) (string, e
 	}
 	cat := h.currentCatalog()
 	var clearKeyRefID string
-	for i, id := range track.ContentProtectionRefIDs {
-		if cat.ContentProtections[i].DRMSystem.SystemID == internal.CommonSystemID {
-			clearKeyRefID = id
+	for _, id := range track.ContentProtectionRefIDs {
+		for _, cp := range cat.ContentProtections {
+			if cp.RefID == id && cp.DRMSystem != nil && internal.IsClearKeySystemID(cp.DRMSystem.SystemID) {
+				clearKeyRefID = id
+			}
 		}
 	}
 	if clearKeyRefID == "" {

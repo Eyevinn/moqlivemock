@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- mlmpub signals ClearKey (ECCP) with the DASH-IF Clear Key system ID `e2719d58-…` instead of the W3C Common
+  SystemID `1077efec-…`, which stays in the `pssh` box. Pair it with a warp-player that accepts both IDs.
+
 ### Fixed
 
 - mlmpub's CMSF catalogs leave out `certURL` (and `laURL`) for a DRM system that has none, instead of
   signaling an empty `{}` that is not a valid URL object.
+- mlmsub accepts both ClearKey system IDs, and finds a track's ClearKey entry by `refID` rather than by position.
 
 ## [0.20.0] - 2026-12-01
 
