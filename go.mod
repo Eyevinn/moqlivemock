@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Dash-Industry-Forum/livesim2 v1.9.0
 	github.com/Eyevinn/moqtransport v0.15.2
-	github.com/Eyevinn/mp4ff v0.62.0
+	github.com/Eyevinn/mp4ff v0.64.0
 	github.com/quic-go/quic-go v0.62.0
 	github.com/quic-go/webtransport-go v0.13.0
 	github.com/stretchr/testify v1.12.1
