@@ -30,6 +30,10 @@ func RunMoQServer(ctx context.Context, addr string, tlsConfig *tls.Config, handl
 	listener, err := quic.ListenAddr(addr, tlsConfig, &quic.Config{
 		EnableDatagrams:                  true,
 		EnableStreamResetPartialDelivery: true,
+		// webtransport-go v0.14.0 requires this for ServeQUICConn. quicmoq
+		// releases the credit of each stream it accepts, so raw QUIC
+		// sessions on this listener are not limited by it.
+		RequireStreamCreditRelease: true,
 	})
 	if err != nil {
 		return err

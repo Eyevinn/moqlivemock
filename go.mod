@@ -4,10 +4,10 @@ go 1.26.0
 
 require (
 	github.com/Dash-Industry-Forum/livesim2 v1.9.0
-	github.com/Eyevinn/moqtransport v0.15.2
+	github.com/Eyevinn/moqtransport v0.16.0
 	github.com/Eyevinn/mp4ff v0.64.0
-	github.com/quic-go/quic-go v0.62.0
-	github.com/quic-go/webtransport-go v0.13.0
+	github.com/quic-go/quic-go v0.66.0
+	github.com/quic-go/webtransport-go v0.14.0
 	github.com/stretchr/testify v1.12.1
 )
 
@@ -22,10 +22,10 @@ require (
 	github.com/beevik/etree v1.5.0 // indirect
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
 
-replace github.com/quic-go/webtransport-go => github.com/Eyevinn/webtransport-go v0.0.0-20261016122133-4c2adc0635bf
+replace github.com/quic-go/webtransport-go => github.com/Eyevinn/webtransport-go v0.0.0-20261208122418-2cb148d40191

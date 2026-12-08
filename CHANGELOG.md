@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Builds on moqtransport v0.16.0, quic-go v0.66.0 and webtransport-go v0.14.0 (the Eyevinn fork, rebased).
+
 ## [0.20.1] - 2026-12-01
 
 mlmpub signals ClearKey (ECCP) with the DASH-IF Clear Key system ID: pair it with
