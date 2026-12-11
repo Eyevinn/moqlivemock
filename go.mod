@@ -19,11 +19,11 @@ require go.yaml.in/yaml/v3 v3.0.5 // indirect
 
 require (
 	github.com/Eyevinn/locmaf v0.3.0
-	github.com/beevik/etree v1.5.0 // indirect
+	github.com/beevik/etree v1.7.1 // indirect
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Builds on moqtransport v0.16.0, quic-go v0.66.0 and webtransport-go v0.14.0 (the Eyevinn fork, rebased).
+- Bumped `golang.org/x/net` to v0.64.0 and `github.com/beevik/etree` to v1.7.1 (GO-2026-7051, GO-2026-6815/6816/6817).
 
 ## [0.20.1] - 2026-12-01
 
