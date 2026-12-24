@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Builds on moqtransport v0.17.1, quic-go v0.66.0 and webtransport-go v0.14.0 (the Eyevinn fork, rebased).
 - Bumped `golang.org/x/net` to v0.64.0 and `github.com/beevik/etree` to v1.7.1 (GO-2026-7051, GO-2026-6815/6816/6817).
+- mlmpub sets the END_OF_GROUP bit on all media and subtitle subgroups, so a FIN tells that the group is complete.
+
+### Fixed
+
+- mlmpub and mlmrel reset a subgroup that is cut short, instead of ending it with a FIN as if it were complete.
 
 ### Fixed
 

@@ -86,7 +86,7 @@ func publishMoqMIVideo(ctx context.Context, publisher *moqtransport.Subscription
 			return
 		}
 		sg, err := publisher.OpenSubgroup(groupNr, 0, VideoPriority,
-			moqtransport.WithObjectProperties())
+			moqtransport.WithObjectProperties(), moqtransport.WithEndOfGroup())
 		if err != nil {
 			slog.Error("moqmi: failed to open subgroup", "error", err)
 			return
@@ -101,6 +101,7 @@ func publishMoqMIVideo(ctx context.Context, publisher *moqtransport.Subscription
 		ccSched := captioner.schedule(anchorSec, startSample, endSample)
 		for objectID, sampleNr := uint64(0), startSample; sampleNr < endSample; objectID, sampleNr = objectID+1, sampleNr+1 {
 			if ctx.Err() != nil {
+				abortSubgroup(ctx, sg)
 				return
 			}
 			_, origNr := ct.CalcSample(sampleNr)
@@ -112,6 +113,7 @@ func publishMoqMIVideo(ctx context.Context, publisher *moqtransport.Subscription
 			if waitMS > 0 {
 				select {
 				case <-ctx.Done():
+					abortSubgroup(ctx, sg)
 					return
 				case <-time.After(time.Duration(waitMS) * time.Millisecond):
 				}
@@ -133,6 +135,7 @@ func publishMoqMIVideo(ctx context.Context, publisher *moqtransport.Subscription
 			if _, err := sg.WriteObjectWithProperties(objectID, headers, data); err != nil {
 				slog.Error("moqmi: failed to write video object",
 					"group", groupNr, "object", objectID, "error", err)
+				abortSubgroup(ctx, sg)
 				return
 			}
 			seqID++
@@ -190,7 +193,7 @@ func publishMoqMIAudio(ctx context.Context, publisher *moqtransport.Subscription
 		sample := ct.Samples[origNr]
 
 		sg, err := publisher.OpenSubgroup(frameNr, 0, AudioPriority,
-			moqtransport.WithObjectProperties())
+			moqtransport.WithObjectProperties(), moqtransport.WithEndOfGroup())
 		if err != nil {
 			slog.Error("moqmi: failed to open audio subgroup", "error", err)
 			return
@@ -212,13 +215,13 @@ func publishMoqMIAudio(ctx context.Context, publisher *moqtransport.Subscription
 			headers = moqmi.AudioOpusHeaders(meta)
 		default:
 			slog.Error("moqmi: unsupported audio media type", "type", mediaType)
-			_ = sg.Close()
+			abortSubgroup(ctx, sg)
 			return
 		}
 		if _, err := sg.WriteObjectWithProperties(0, headers, sample.Data); err != nil {
 			slog.Error("moqmi: failed to write audio object",
 				"frame", frameNr, "error", err)
-			_ = sg.Close()
+			abortSubgroup(ctx, sg)
 			return
 		}
 		if err := sg.Close(); err != nil {
