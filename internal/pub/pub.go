@@ -397,6 +397,17 @@ func (h *Handler) writeCatalog(subscription *moqtransport.Subscription, nsEntry 
 	return sg.Close()
 }
 
+// abortSubgroup resets a subgroup that ends before its last object. The media
+// subgroups set the END_OF_GROUP bit, so a FIN would tell the subscriber that
+// the missing objects do not exist.
+func abortSubgroup(ctx context.Context, sg *moqtransport.Subgroup) {
+	code := moqtransport.StreamErrorInternal
+	if ctx.Err() != nil {
+		code = moqtransport.StreamErrorCancelled
+	}
+	sg.Reset(code)
+}
+
 // PublishTrack publishes media track data in MoQ groups, pacing delivery to wall-clock time.
 func PublishTrack(ctx context.Context, publisher *moqtransport.Subscription,
 	asset *internal.Asset, trackName, packaging string) {
@@ -417,7 +428,7 @@ func PublishTrack(ctx context.Context, publisher *moqtransport.Subscription,
 		if ctx.Err() != nil {
 			return
 		}
-		sg, err := publisher.OpenSubgroup(groupNr, 0, trackPriority(ct))
+		sg, err := publisher.OpenSubgroup(groupNr, 0, trackPriority(ct), moqtransport.WithEndOfGroup())
 		if err != nil {
 			slog.Error("failed to open subgroup", "error", err)
 			return
@@ -425,12 +436,14 @@ func PublishTrack(ctx context.Context, publisher *moqtransport.Subscription,
 		mg, err := internal.GenMoQGroup(ct, groupNr, ct.SampleBatch, internal.MoqGroupDurMS, packaging)
 		if err != nil {
 			slog.Error("failed to generate MoQ group", "track", ct.Name, "group", groupNr, "error", err)
+			abortSubgroup(ctx, sg)
 			return
 		}
 		slog.Info("writing MoQ group", "track", ct.Name, "group", groupNr, "objects", len(mg.MoQObjects))
 		err = internal.WriteMoQGroup(ctx, ct, mg, sg.WriteObject)
 		if err != nil {
 			slog.Error("failed to write MoQ group", "error", err)
+			abortSubgroup(ctx, sg)
 			return
 		}
 		err = sg.Close()
@@ -523,7 +536,7 @@ func PublishLOCTrack(ctx context.Context, publisher *moqtransport.Subscription,
 		// draft-18 puts the PROPERTIES bit in the subgroup header rather than
 		// per object, so it has to be declared when the stream is opened.
 		sg, err := publisher.OpenSubgroup(groupNr, 0, trackPriority(ct),
-			moqtransport.WithObjectProperties())
+			moqtransport.WithObjectProperties(), moqtransport.WithEndOfGroup())
 		if err != nil {
 			slog.Error("failed to open subgroup", "error", err)
 			return
@@ -537,7 +550,7 @@ func PublishLOCTrack(ctx context.Context, publisher *moqtransport.Subscription,
 		objectID := uint64(0)
 		for sampleNr := startNr; sampleNr < endNr; sampleNr++ {
 			if ctx.Err() != nil {
-				_ = sg.Close()
+				abortSubgroup(ctx, sg)
 				return
 			}
 			_, origNr := ct.CalcSample(sampleNr)
@@ -554,7 +567,7 @@ func PublishLOCTrack(ctx context.Context, publisher *moqtransport.Subscription,
 			if waitMS > 0 {
 				select {
 				case <-ctx.Done():
-					_ = sg.Close()
+					abortSubgroup(ctx, sg)
 					return
 				case <-time.After(time.Duration(waitMS) * time.Millisecond):
 				}
@@ -584,7 +597,7 @@ func PublishLOCTrack(ctx context.Context, publisher *moqtransport.Subscription,
 			if _, err := sg.WriteObjectWithProperties(objectID, properties, payload); err != nil {
 				slog.Error("failed to write LOC object", "track", ct.Name, "group", groupNr,
 					"object", objectID, "error", err)
-				_ = sg.Close()
+				abortSubgroup(ctx, sg)
 				return
 			}
 			objectID++
@@ -614,7 +627,7 @@ func PublishSubtitleTrack(ctx context.Context, publisher *moqtransport.Subscript
 			return
 		}
 
-		sg, err := publisher.OpenSubgroup(groupNr, 0, SubtitlePriority)
+		sg, err := publisher.OpenSubgroup(groupNr, 0, SubtitlePriority, moqtransport.WithEndOfGroup())
 		if err != nil {
 			slog.Error("failed to open subgroup for subtitle", "error", err)
 			return
@@ -623,6 +636,7 @@ func PublishSubtitleTrack(ctx context.Context, publisher *moqtransport.Subscript
 		mg, err := internal.GenSubtitleGroup(st, groupNr, internal.MoqGroupDurMS, packaging)
 		if err != nil {
 			slog.Error("failed to generate subtitle group", "error", err)
+			abortSubgroup(ctx, sg)
 			return
 		}
 
@@ -631,6 +645,7 @@ func PublishSubtitleTrack(ctx context.Context, publisher *moqtransport.Subscript
 		err = internal.WriteSubtitleGroup(ctx, mg, sg.WriteObject)
 		if err != nil {
 			slog.Error("failed to write subtitle MoQ group", "error", err)
+			abortSubgroup(ctx, sg)
 			return
 		}
 

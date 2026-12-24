@@ -1058,6 +1058,47 @@ func TestEndOfGroupBitForwarded(t *testing.T) {
 	})
 }
 
+// TestUpstreamLossResetsOpenSubgroup: when the upstream goes away in mid-group,
+// the downstream subgroup is reset. With the END_OF_GROUP bit set, a FIN would
+// say that the missing objects do not exist.
+func TestUpstreamLossResetsOpenSubgroup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := relay.NewHandler(io.Discard)
+
+		pub := newFanoutPublisher()
+		psConn, pcConn := connectSession(t, h, pub.session)
+		subSession := &moqtransport.Session{
+			Implementation:    "mlmrel-test-client",
+			SubgroupEndEvents: true,
+		}
+		ssConn, scConn := connectSession(t, h, subSession)
+
+		_, err := pub.session.PublishNamespace(t.Context(), testNamespace)
+		require.NoError(t, err)
+		remote, err := subSession.Subscribe(t.Context(), testNamespace, "test-track")
+		require.NoError(t, err)
+		upSub := <-pub.subs
+
+		sg, err := upSub.OpenSubgroup(1, 0, 128, moqtransport.WithEndOfGroup())
+		require.NoError(t, err)
+		_, err = sg.WriteObject(0, []byte("first of several"))
+		require.NoError(t, err)
+		obj, err := remote.ReadObject(t.Context())
+		require.NoError(t, err)
+		require.True(t, obj.EndOfGroup)
+
+		// The subgroup is neither finished nor reset when the publisher ends
+		// the subscription.
+		require.NoError(t, upSub.Close(moqtransport.PublishDoneTrackEnded, "gone"))
+		marker, err := remote.ReadObject(t.Context())
+		require.NoError(t, err)
+		require.True(t, marker.SubgroupReset, "the truncated subgroup must be reset, not FINed")
+		require.False(t, marker.EndsSubgroup)
+
+		shutdown(psConn, pcConn, ssConn, scConn)
+	})
+}
+
 // TestUpstreamTimeout: a publisher that never answers the forwarded SUBSCRIBE
 // costs the subscriber UpstreamTimeout, not its own patience. It gets a
 // TIMEOUT, the upstream request is cancelled, and the failed attempt leaves

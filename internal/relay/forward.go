@@ -183,7 +183,7 @@ func (rt *relayTrack) serveSubscriber(r *moqtransport.SubscribeRequest) {
 		case <-r.Context().Done():
 			// The subscriber unsubscribed or its session died; nothing to
 			// send it any more.
-			s.closeAll()
+			s.resetAll(moqtransport.StreamErrorCancelled)
 			return
 		case end := <-s.done:
 			s.finish(end)
@@ -220,7 +220,9 @@ func (s *subscriber) finish(end publishEnd) {
 				return
 			}
 		default:
-			s.closeAll()
+			// A subgroup still open never got its upstream end, so objects may
+			// be missing and a FIN would claim otherwise.
+			s.resetAll(moqtransport.StreamErrorInternal)
 			if err := s.sub.Close(end.code, end.reason); err != nil {
 				slog.Debug("failed to close subscription", "error", err)
 			}
@@ -278,7 +280,7 @@ func (s *subscriber) writeObject(obj *moqtransport.Object) bool {
 		sg, err = s.sub.OpenSubgroup(obj.GroupID, obj.SubgroupID, obj.Priority, opts...)
 		if err != nil {
 			slog.Info("failed to open downstream subgroup, stopping forwarding", "error", err)
-			s.closeAll()
+			s.resetAll(moqtransport.StreamErrorInternal)
 			return false
 		}
 		s.open[key] = sg
@@ -293,19 +295,10 @@ func (s *subscriber) writeObject(obj *moqtransport.Object) bool {
 	if err != nil {
 		slog.Info("failed to write object downstream, stopping forwarding", "error", err,
 			"groupID", obj.GroupID, "objectID", obj.ObjectID)
-		s.closeAll()
+		s.resetAll(moqtransport.StreamErrorInternal)
 		return false
 	}
 	return true
-}
-
-func (s *subscriber) closeAll() {
-	for key, sg := range s.open {
-		if err := sg.Close(); err != nil {
-			slog.Debug("failed to close subgroup", "error", err)
-		}
-		delete(s.open, key)
-	}
 }
 
 func (s *subscriber) resetAll(code moqtransport.StreamErrorCode) {
