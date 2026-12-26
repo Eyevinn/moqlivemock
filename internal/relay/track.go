@@ -232,7 +232,7 @@ func (rt *relayTrack) run() {
 	for {
 		obj, err := remote.ReadObject(rt.ctx)
 		if err != nil {
-			rt.finish()
+			rt.finish(err)
 			return
 		}
 		rt.dispatch(obj)
@@ -262,13 +262,20 @@ func (rt *relayTrack) dispatch(obj *moqtransport.Object) {
 	}
 }
 
-// finish ends the track: it propagates the upstream PUBLISH_DONE (or the
-// loss of the upstream) to every subscriber and removes the track. A linger
-// teardown arrives here too, with no subscribers left to notify.
-func (rt *relayTrack) finish() {
+// finish ends the track, whose upstream delivery ended with cause: it
+// propagates the upstream PUBLISH_DONE (or the loss of the upstream, or that
+// the track turned out to be malformed) to every subscriber and removes the
+// track. A linger teardown arrives here too, with no subscribers left to
+// notify.
+func (rt *relayTrack) finish(cause error) {
 	end := publishEnd{code: moqtransport.PublishDoneInternalError, reason: "upstream ended"}
 	if done, ok := rt.remote.PublishDone(); ok {
 		end.code, end.reason = done.Code, done.Reason
+	}
+	if errors.Is(cause, moqtransport.ErrMalformedTrack) {
+		// Whatever the publisher said about the end (draft-18 Section 2.4.2,
+		// draft-22 Section 12.1).
+		end = publishEnd{code: moqtransport.PublishDoneMalformedTrack, reason: "malformed track upstream"}
 	}
 	rt.mu.Lock()
 	rt.tornDown = true

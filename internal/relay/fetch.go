@@ -58,16 +58,16 @@ func (h *Handler) fillHandler() moqtransport.FillHandler {
 				return
 			}
 		}
-		refuse := func(reason string, args ...any) {
+		refuse := func(code moqtransport.StreamErrorCode, reason string, args ...any) {
 			slog.Info("refusing fill: "+reason,
 				append([]any{"namespace", r.Namespace(), "track", r.Track(), "range", rng}, args...)...)
-			if err := r.Reject(moqtransport.StreamErrorInternal); err != nil {
+			if err := r.Reject(code); err != nil {
 				slog.Debug("failed to refuse fill", "error", err)
 			}
 		}
 		ann := h.lookupAnnouncement(r.Namespace())
 		if ann == nil {
-			refuse("no publisher")
+			refuse(moqtransport.StreamErrorInternal, "no publisher")
 			return
 		}
 		ctx, cancel := h.upstreamContext(r.Context())
@@ -79,7 +79,7 @@ func (h *Handler) fillHandler() moqtransport.FillHandler {
 		}
 		cancel()
 		if err != nil {
-			refuse("upstream fetch failed", "error", err)
+			refuse(brokenFetchCode(err), "upstream fetch failed", "error", err)
 			return
 		}
 		defer func() {
@@ -202,6 +202,8 @@ func (h *Handler) proxyFetch(r *moqtransport.FetchRequest, upstream *moqtranspor
 		var reqErr *moqtransport.RequestError
 		if errors.As(err, &reqErr) {
 			code, reason = reqErr.Code, reqErr.Reason
+		} else if errors.Is(err, moqtransport.ErrMalformedTrack) {
+			code, reason = moqtransport.RequestErrorMalformedTrack, "malformed track upstream"
 		}
 		slog.Info("upstream rejected fetch", "namespace", r.Namespace(), "track", r.Track(),
 			"code", code, "reason", reason)
@@ -232,6 +234,16 @@ func (h *Handler) proxyFetch(r *moqtransport.FetchRequest, upstream *moqtranspor
 	pumpFetch(r.Context(), fs, response)
 }
 
+// brokenFetchCode is the code to reset a downstream FETCH or fill response
+// with when the upstream FETCH ended with err. Both drafts require
+// MALFORMED_TRACK for a malformed track; nothing else is told apart.
+func brokenFetchCode(err error) moqtransport.StreamErrorCode {
+	if errors.Is(err, moqtransport.ErrMalformedTrack) {
+		return moqtransport.StreamErrorMalformedTrack
+	}
+	return moqtransport.StreamErrorInternal
+}
+
 // pumpFetch copies an upstream FETCH response into a downstream FETCH or
 // fill response -- the most lossless path in moqtransport: group, subgroup,
 // object, priority, properties, the datagram bit and End of Range markers all
@@ -249,7 +261,7 @@ func pumpFetch(ctx context.Context, fs *moqtransport.FetchStream, response *moqt
 		if err != nil {
 			// The upstream broke off or the subscriber cancelled; either way
 			// the response is incomplete.
-			response.Reset(moqtransport.StreamErrorInternal)
+			response.Reset(brokenFetchCode(err))
 			return
 		}
 		if fo.EndOfRange != moqtransport.EndOfRange(0) {

@@ -9,8 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Builds on moqtransport v0.16.0, quic-go v0.66.0 and webtransport-go v0.14.0 (the Eyevinn fork, rebased).
+- Builds on moqtransport v0.17.1, quic-go v0.66.0 and webtransport-go v0.14.0 (the Eyevinn fork, rebased).
 - Bumped `golang.org/x/net` to v0.64.0 and `github.com/beevik/etree` to v1.7.1 (GO-2026-7051, GO-2026-6815/6816/6817).
+
+### Fixed
+
+- mlmrel ends subscriptions and fetches of a malformed track with MALFORMED_TRACK instead of INTERNAL_ERROR.
+- mlmrel resets a proxied FETCH or fill that the publisher reset, instead of ending it as if it were complete.
+  Fixed by moqtransport v0.17.1.
 
 ## [0.20.1] - 2026-12-01
 
