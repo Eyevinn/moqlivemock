@@ -74,8 +74,13 @@ func (m *CmafMux) muxInit() error {
 	return m.init.Encode(m.w)
 }
 
-// MuxSample muxes a CMAF media segment into the output.
+// MuxSample muxes a CMAF media segment into the output. The output has only a
+// video and an audio track, so samples of other media types are left out.
 func (m *CmafMux) MuxSample(sample []byte, mediaType string) error {
+	trackID, ok := trackIDs[mediaType]
+	if !ok {
+		return nil
+	}
 	m.mu.Lock()
 	if m.init == nil {
 		m.mu.Unlock()
@@ -94,7 +99,6 @@ func (m *CmafMux) MuxSample(sample []byte, mediaType string) error {
 		return fmt.Errorf("expected 1 fragment, got %d", len(f.Segments[0].Fragments))
 	}
 	frag := f.Segments[0].Fragments[0]
-	trackID := trackIDs[mediaType]
 	frag.Moof.Traf.Tfhd.TrackID = trackID
 	nowMS := time.Now().UnixMilli()
 	mediaMS := 1000 * int64(frag.Moof.Traf.Tfdt.BaseMediaDecodeTime()) / m.timeScales[mediaType]
