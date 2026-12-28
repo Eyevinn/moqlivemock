@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - mlmpub and mlmrel reset a subgroup that is cut short, instead of ending it with a FIN as if it were complete.
+- mlmsub no longer crashes when `-muxout` is used with `-subsname`. Subtitles go to `-subsout` only.
 - mlmrel ends subscriptions and fetches of a malformed track with MALFORMED_TRACK instead of INTERNAL_ERROR.
 - mlmrel resets a proxied FETCH or fill that the publisher reset, instead of ending it as if it were complete.
   Fixed by moqtransport v0.17.1.
