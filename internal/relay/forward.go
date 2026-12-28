@@ -222,7 +222,11 @@ func (s *subscriber) finish(end publishEnd) {
 		default:
 			// A subgroup still open never got its upstream end, so objects may
 			// be missing and a FIN would claim otherwise.
-			s.resetAll(moqtransport.StreamErrorInternal)
+			code := moqtransport.StreamErrorInternal
+			if end.code == moqtransport.PublishDoneMalformedTrack {
+				code = moqtransport.StreamErrorMalformedTrack
+			}
+			s.resetAll(code)
 			if err := s.sub.Close(end.code, end.reason); err != nil {
 				slog.Debug("failed to close subscription", "error", err)
 			}

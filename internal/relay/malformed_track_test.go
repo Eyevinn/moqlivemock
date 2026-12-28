@@ -207,9 +207,14 @@ func TestMalformedTrackResetsFill(t *testing.T) {
 		_, err = filled.Fill().ReadObject(t.Context())
 		require.Error(t, err)
 		require.NotErrorIs(t, err, moqtransport.ErrFetchComplete)
-		require.Equal(t, moqtransport.StreamErrorMalformedTrack, <-codes)
 
+		// The fill and the still open live subgroup of each subscription are
+		// reset, in any order.
 		synctest.Wait()
+		require.Len(t, codes, 3)
+		for range 3 {
+			require.Equal(t, moqtransport.StreamErrorMalformedTrack, <-codes)
+		}
 		done, ok := first.PublishDone()
 		require.True(t, ok)
 		require.Equal(t, moqtransport.PublishDoneMalformedTrack, done.Code)
