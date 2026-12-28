@@ -1,0 +1,37 @@
+name: Demo check
+
+# Checks once an hour that https://moqlivemock.demo.osaas.io serves its pages
+# and live media. GitHub mails a failure of a scheduled run to whoever last
+# changed the schedule.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/demo-check.yml
+      - scripts/check-demo.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-check-${{ github.ref }}
+
+jobs:
+  check:
+    if: github.repository == 'Eyevinn/moqlivemock'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: Build mlmsub
+        run: make mlmsub
+      - name: Check the demo
+        run: scripts/check-demo.sh
