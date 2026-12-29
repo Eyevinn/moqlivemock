@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- mlmrel `-upstream-only` takes namespaces only from the `-upstream` publisher, so that a public relay does not
+  let any client publish through it.
+
 ### Changed
 
 - Builds on moqtransport v0.17.1, quic-go v0.66.0 and webtransport-go v0.14.0 (the Eyevinn fork, rebased).

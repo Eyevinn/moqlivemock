@@ -948,6 +948,43 @@ func TestUpstreamNamespaceDiscovery(t *testing.T) {
 	})
 }
 
+// TestUpstreamOnly: with UpstreamOnly, a namespace that a downstream session
+// announces is rejected and stays unroutable, also when the upstream has the
+// same one, while what the upstream announces is routed as usual.
+func TestUpstreamOnly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := relay.NewHandler(io.Discard)
+		h.UpstreamOnly = true
+
+		intruderAsked := make(chan []string, 1)
+		intruder := acceptingPublisher("mlmrel-test-intruder", intruderAsked)
+		isConn, icConn := connectSession(t, h, intruder)
+		_, err := intruder.PublishNamespace(t.Context(), testNamespace)
+		requireRequestError(t, err, moqtransport.RequestErrorUnauthorized)
+
+		subscriber, ssConn, scConn := connect(t, h)
+		_, err = subscriber.Subscribe(t.Context(), testNamespace, "test-track")
+		requireRequestError(t, err, moqtransport.RequestErrorDoesNotExist)
+
+		upstreamAsked := make(chan []string, 1)
+		upstream := acceptingPublisher("mlmrel-test-upstream", upstreamAsked)
+		usConn, ucConn := testconn.Pair()
+		go h.HandleUpstream(t.Context(), usConn)
+		require.NoError(t, upstream.Run(t.Context(), ucConn))
+		_, err = upstream.PublishNamespace(t.Context(), testNamespace)
+		require.NoError(t, err)
+		_, err = intruder.PublishNamespace(t.Context(), testNamespace)
+		requireRequestError(t, err, moqtransport.RequestErrorUnauthorized)
+
+		_, err = subscriber.Subscribe(t.Context(), testNamespace, "test-track")
+		require.NoError(t, err)
+		require.Equal(t, append([]string{"mlmrel-test-upstream"}, testNamespace...), <-upstreamAsked)
+		require.Empty(t, intruderAsked)
+
+		shutdown(isConn, icConn, ssConn, scConn, usConn, ucConn)
+	})
+}
+
 // TestUpstreamSetupOptions: the relay sends its upstream the PATH and
 // AUTHORITY setup options a moqt:// -upstream URL calls for, and only its
 // upstream: on a downstream session the relay is the server, which may send
