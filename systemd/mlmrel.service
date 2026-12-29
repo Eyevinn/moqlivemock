@@ -1,0 +1,44 @@
+[Unit]
+Description=MoqLiveMock Media over QUIC Relay Service
+Documentation=https://github.com/Eyevinn/moqlivemock
+# mlmrel redials its upstream until it answers, so the order is all it needs.
+After=network.target moqlivemock.service
+
+[Service]
+Type=simple
+User=moqlivemock
+Group=moqlivemock
+
+# -upstream-only: the port is public, so only the upstream may publish.
+# The qlog of control messages goes to the journal; objects are left out.
+ExecStart=/usr/local/bin/mlmrel -addr ${MLMREL_ADDR} -cert ${MLMREL_CERT} -key ${MLMREL_KEY} -upstream ${MLMREL_UPSTREAM} -upstream-only -qlog - -qlog-events control $MLMREL_EXTRA_ARGS
+
+# Environment variables
+Environment="MLMREL_ADDR=0.0.0.0:4443"
+Environment="MLMREL_CERT=/etc/moqlivemock/cert.pem"
+Environment="MLMREL_KEY=/etc/moqlivemock/key.pem"
+Environment="MLMREL_UPSTREAM=moqt://127.0.0.1:443"
+# More mlmrel options, split into separate arguments
+Environment="MLMREL_EXTRA_ARGS="
+
+# Optional: Override with environment file
+EnvironmentFile=-/etc/moqlivemock/mlmrel.env
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mlmrel
+
+[Install]
+WantedBy=multi-user.target

@@ -13,6 +13,7 @@ mlmpub mlmsub mlmrel:
 
 build-linux:
 	GOOS=linux GOARCH=amd64 GOWORK=off go build -o out/mlmpub-linux ./cmd/mlmpub
+	GOOS=linux GOARCH=amd64 GOWORK=off go build -o out/mlmrel-linux ./cmd/mlmrel
 
 test:
 	go test -race ./...
