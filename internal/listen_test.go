@@ -70,3 +70,41 @@ func dialH3(t *testing.T, ctx context.Context, addr string) *quic.Conn {
 		}
 	}
 }
+
+// ipHandler tells the client IP of each session.
+type ipHandler chan string
+
+func (h ipHandler) Handle(ctx context.Context, conn moqtransport.Connection) {
+	h <- conn.Protocol().String() + " " + ClientIP(ctx)
+	<-ctx.Done()
+}
+
+// TestClientIP checks that a SessionHandler gets the address of the client,
+// for raw QUIC and for WebTransport.
+func TestClientIP(t *testing.T) {
+	tlsConfig, err := generateSelfSignedTLSConfig()
+	require.NoError(t, err)
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	require.NoError(t, err)
+	addr := pc.LocalAddr().String()
+	require.NoError(t, pc.Close())
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ips := make(ipHandler, 2)
+	go func() { _ = RunMoQServer(ctx, addr, tlsConfig, ips) }()
+	conn := dialH3(t, ctx, addr) // Retries until the server listens.
+	_ = conn.CloseWithError(0, "")
+
+	for scheme, protocol := range map[string]moqtransport.Protocol{
+		"moqt":  moqtransport.ProtocolQUIC,
+		"https": moqtransport.ProtocolWebTransport,
+	} {
+		relayURL, err := ParseRelayURL(scheme + "://" + addr + "/moq")
+		require.NoError(t, err)
+		conn, err := relayURL.Dial(ctx, DialConfig{SkipVerify: true})
+		require.NoError(t, err)
+		defer func() { _ = conn.CloseWithError(0, "") }()
+		require.Equal(t, protocol.String()+" 127.0.0.1", <-ips)
+	}
+}

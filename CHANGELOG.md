@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   let any client publish through it.
 - systemd service for mlmrel next to mlmpub, on UDP port 4443. `update-certs.sh` restarts it too, and
   `make build-linux` builds it.
+- mlmpub serves Prometheus metrics at `/metrics` on the side server (`-sideport`): clients per day, sessions,
+  subscriptions, rejected requests and data sent, with a Grafana dashboard in `deployment/grafana/`.
 
 ### Changed
 

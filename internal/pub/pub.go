@@ -24,6 +24,8 @@ type NamespaceEntry struct {
 	// (e.g. "video0", "audio0") to asset track names. moqmi has no catalog, so
 	// this map provides the server-side binding to real asset tracks.
 	MoqMITracks MoqMITrackMap
+	// Protection is how the audio and video of the namespace is encrypted.
+	Protection internal.ProtectionType
 }
 
 // Handler handles MoQ publisher sessions. It serves catalogs and publishes
@@ -35,6 +37,8 @@ type Handler struct {
 	// QlogFilter selects which qlog events reach Logfh; nil writes them all.
 	// Build one with qlogfilter.ParseClasses.
 	QlogFilter func(qlog.Event) bool
+	// Metrics counts sessions, requests and what is sent; nil counts nothing.
+	Metrics *Metrics
 }
 
 // Handle runs a MoQ session on the given connection, announces all namespaces,
@@ -63,6 +67,7 @@ func (h *Handler) Handle(ctx context.Context, conn moqtransport.Connection) {
 		return
 	}
 	slog.Info("MoQ session established", "version", session.Version())
+	defer h.Metrics.sessionStarted(session.Version(), conn.Protocol())()
 
 	// The namespaces are not pushed at the peer. mlmpub used to open a
 	// PUBLISH_NAMESPACE toward every session that connected, which told a
@@ -150,6 +155,7 @@ func (h *Handler) getPublishNamespaceHandler() moqtransport.PublishNamespaceHand
 			return
 		}
 		slog.Warn("got unexpected announcement", "namespace", r.Namespace())
+		h.Metrics.reject(requestPublishNamespace, reasonNotAccepted)
 		if err := r.Reject(moqtransport.RequestErrorUninterested,
 			"publisher doesn't take announcements"); err != nil {
 			slog.Error("failed to reject announcement", "error", err)
@@ -173,7 +179,8 @@ var catalogLocation = moqtransport.Location{Group: 0, Object: 0}
 
 func (h *Handler) getFetchHandler() moqtransport.FetchHandler {
 	return moqtransport.FetchHandlerFunc(func(r *moqtransport.FetchRequest) {
-		reject := func(reason string) {
+		reject := func(label, reason string) {
+			h.Metrics.reject(requestFetch, label)
 			if err := r.Reject(moqtransport.RequestErrorDoesNotExist, reason); err != nil {
 				slog.Error("failed to reject fetch", "error", err, "reason", reason)
 			}
@@ -181,15 +188,15 @@ func (h *Handler) getFetchHandler() moqtransport.FetchHandler {
 		nsEntry := h.findNamespace(r.Namespace())
 		if nsEntry == nil {
 			slog.Warn("fetch: unknown namespace", "received", r.Namespace())
-			reject("non-matching namespace")
+			reject(reasonUnknownNamespace, "non-matching namespace")
 			return
 		}
 		if nsEntry.Packaging == "moqmi" {
-			reject("moq-mi has no catalog")
+			reject(reasonNoCatalog, "moq-mi has no catalog")
 			return
 		}
 		if r.Track() != "catalog" {
-			reject("only catalog is fetchable")
+			reject(reasonNotCatalog, "only catalog is fetchable")
 			return
 		}
 
@@ -199,6 +206,7 @@ func (h *Handler) getFetchHandler() moqtransport.FetchHandler {
 		// against its subscription, and resolves the same way.
 		rng, ok := r.Range(catalogLocation, true)
 		if !ok {
+			h.Metrics.reject(requestFetch, reasonInvalidRange)
 			if err := r.Reject(moqtransport.RequestErrorInvalidRange, "range starts after the catalog"); err != nil {
 				slog.Error("failed to reject fetch", "error", err)
 			}
@@ -226,8 +234,19 @@ func (h *Handler) getFetchHandler() moqtransport.FetchHandler {
 func (h *Handler) getFillHandler() moqtransport.FillHandler {
 	return moqtransport.FillHandlerFunc(func(r *moqtransport.FillRequest) {
 		nsEntry := h.findNamespace(r.Namespace())
-		if nsEntry == nil || nsEntry.Packaging == "moqmi" || r.Track() != "catalog" ||
-			!r.Range().Contains(catalogLocation) {
+		var refusal string
+		switch {
+		case nsEntry == nil:
+			refusal = reasonUnknownNamespace
+		case nsEntry.Packaging == packagingMoqMI:
+			refusal = reasonNoCatalog
+		case r.Track() != catalogTrackName:
+			refusal = reasonNotCatalog
+		case !r.Range().Contains(catalogLocation):
+			refusal = reasonInvalidRange
+		}
+		if refusal != "" {
+			h.Metrics.reject(requestFill, refusal)
 			slog.Info("refusing fill", "namespace", r.Namespace(), "track", r.Track(),
 				"range", r.Range())
 			if err := r.Reject(moqtransport.StreamErrorInternal); err != nil {
@@ -276,10 +295,12 @@ func (h *Handler) serveCatalog(response *moqtransport.FetchResponse, nsEntry *Na
 }
 
 func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.SubscribeHandler {
+	clientIP := internal.ClientIP(ctx)
 	return moqtransport.SubscribeHandlerFunc(func(r *moqtransport.SubscribeRequest) {
 		namespace, track := r.Namespace(), r.Track()
 
-		reject := func(reason string) {
+		reject := func(label, reason string) {
+			h.Metrics.reject(requestSubscribe, label)
 			if err := r.Reject(moqtransport.RequestErrorDoesNotExist, reason); err != nil {
 				slog.Error("failed to reject subscription", "error", err, "reason", reason)
 			}
@@ -297,25 +318,36 @@ func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.Subscrib
 		// Accept interop test subscriptions (control-plane only, no media).
 		if isInteropNamespace(namespace) {
 			slog.Info("accepting interop subscription", "namespace", namespace, "track", track)
-			accept()
+			if accept() != nil {
+				h.Metrics.subscribed(namespace, interopTrackLabel)
+			}
 			return
 		}
 		nsEntry := h.findNamespace(namespace)
 		if nsEntry == nil {
 			slog.Warn("got unexpected subscription namespace", "received", namespace)
-			reject("non-matching namespace")
+			reject(reasonUnknownNamespace, "non-matching namespace")
 			return
+		}
+
+		// publish publishes a media or subtitle track on its own goroutine,
+		// until the subscription or ctx ends.
+		publish := func(subscription *moqtransport.Subscription, packaging, media string,
+			publishTrack func(*Publisher)) {
+			go h.Metrics.publish(subscription, publication{
+				clientIP: clientIP, namespace: nsEntry, track: track, packaging: packaging, media: media,
+			}, publishTrack)
 		}
 
 		// moq-mi namespaces are catalogless and use fixed convention track names.
 		if nsEntry.Packaging == "moqmi" {
 			if track == "catalog" {
-				reject("moq-mi has no catalog")
+				reject(reasonNoCatalog, "moq-mi has no catalog")
 				return
 			}
 			assetTrack := ResolveMoqMITrack(nsEntry.MoqMITracks, track)
 			if assetTrack == "" {
-				reject("unknown moq-mi track")
+				reject(reasonUnknownTrack, "unknown moq-mi track")
 				return
 			}
 			subscription := accept()
@@ -324,7 +356,9 @@ func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.Subscrib
 			}
 			slog.Info("got moq-mi subscription", "track", track,
 				"assetTrack", assetTrack, "namespace", namespace)
-			go PublishMoqMITrack(ctx, subscription, h.Asset, assetTrack, track)
+			publish(subscription, packagingMoqMI, h.mediaType(assetTrack), func(p *Publisher) {
+				PublishMoqMITrack(ctx, p, h.Asset, assetTrack, track)
+			})
 			return
 		}
 
@@ -340,6 +374,7 @@ func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.Subscrib
 			if subscription == nil {
 				return
 			}
+			h.Metrics.subscribed(namespace, track)
 			if err := h.writeCatalog(subscription, nsEntry); err != nil {
 				slog.Error("failed to publish catalog", "error", err, "namespace", namespace)
 			}
@@ -354,7 +389,9 @@ func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.Subscrib
 			}
 			slog.Info("got subtitle subscription", "track", track, "namespace", namespace,
 				"packaging", packaging)
-			go PublishSubtitleTrack(ctx, subscription, st, track, packaging)
+			publish(subscription, packaging, mediaSubtitles, func(p *Publisher) {
+				PublishSubtitleTrack(ctx, p, st, track, packaging)
+			})
 			return
 		}
 
@@ -369,15 +406,28 @@ func (h *Handler) getSubscribeHandler(ctx context.Context) moqtransport.Subscrib
 			}
 			slog.Info("got subscription", "track", catalogTrack.Name, "namespace", namespace,
 				"packaging", nsEntry.Packaging)
-			if nsEntry.Packaging == "loc" {
-				go PublishLOCTrack(ctx, subscription, h.Asset, catalogTrack.Name)
+			media := h.mediaType(strings.TrimSuffix(track, internal.LocmafTrackSuffix))
+			if nsEntry.Packaging == packagingLOC {
+				publish(subscription, packagingLOC, media, func(p *Publisher) {
+					PublishLOCTrack(ctx, p, h.Asset, track)
+				})
 			} else {
-				go PublishTrack(ctx, subscription, h.Asset, catalogTrack.Name, catalogTrack.Packaging)
+				publish(subscription, catalogTrack.Packaging, media, func(p *Publisher) {
+					PublishTrack(ctx, p, h.Asset, track, catalogTrack.Packaging)
+				})
 			}
 			return
 		}
-		reject("unknown track")
+		reject(reasonUnknownTrack, "unknown track")
 	})
+}
+
+// mediaType returns the media label of an audio or video track of the asset.
+func (h *Handler) mediaType(assetTrack string) string {
+	if ct := h.Asset.GetTrackByName(assetTrack); ct != nil && ct.ContentType == mediaVideo {
+		return mediaVideo
+	}
+	return mediaAudio
 }
 
 // writeCatalog publishes the catalog as a single object at {0, 0}.
@@ -400,7 +450,7 @@ func (h *Handler) writeCatalog(subscription *moqtransport.Subscription, nsEntry 
 // abortSubgroup resets a subgroup that ends before its last object. The media
 // subgroups set the END_OF_GROUP bit, so a FIN would tell the subscriber that
 // the missing objects do not exist.
-func abortSubgroup(ctx context.Context, sg *moqtransport.Subgroup) {
+func abortSubgroup(ctx context.Context, sg *Subgroup) {
 	code := moqtransport.StreamErrorInternal
 	if ctx.Err() != nil {
 		code = moqtransport.StreamErrorCancelled
@@ -409,7 +459,7 @@ func abortSubgroup(ctx context.Context, sg *moqtransport.Subgroup) {
 }
 
 // PublishTrack publishes media track data in MoQ groups, pacing delivery to wall-clock time.
-func PublishTrack(ctx context.Context, publisher *moqtransport.Subscription,
+func PublishTrack(ctx context.Context, publisher *Publisher,
 	asset *internal.Asset, trackName, packaging string) {
 
 	// LOCMAF variant tracks in a unified CMSF catalog are named
@@ -494,7 +544,7 @@ func locFrameMarking(independent bool) []byte {
 // (draft-ietf-moq-loc-05 §2.3.1.1) with the sample presentation time in microseconds
 // since the Unix epoch, and each video object also a Video Frame Marking property
 // (§2.3.2.2) that marks the key frames.
-func PublishLOCTrack(ctx context.Context, publisher *moqtransport.Subscription,
+func PublishLOCTrack(ctx context.Context, publisher *Publisher,
 	asset *internal.Asset, trackName string) {
 	ct := asset.GetTrackByName(trackName)
 	if ct == nil {
@@ -615,7 +665,7 @@ func PublishLOCTrack(ctx context.Context, publisher *moqtransport.Subscription,
 // per video object, pacing each object to the wall-clock end of its chunk.
 // trackName is the catalog name, which for packaging "locmaf" carries the
 // LOCMAF suffix.
-func PublishSubtitleTrack(ctx context.Context, publisher *moqtransport.Subscription, st *internal.SubtitleTrack,
+func PublishSubtitleTrack(ctx context.Context, publisher *Publisher, st *internal.SubtitleTrack,
 	trackName, packaging string) {
 	now := time.Now().UnixMilli()
 	currGroupNr := internal.CurrSubtitleGroupNr(uint64(now), internal.MoqGroupDurMS)

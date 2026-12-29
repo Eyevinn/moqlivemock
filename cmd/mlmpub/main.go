@@ -17,6 +17,8 @@ import (
 	"github.com/Eyevinn/moqlivemock/internal/cc608"
 	"github.com/Eyevinn/moqlivemock/internal/pub"
 	"github.com/Eyevinn/moqlivemock/internal/qlogfilter"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 )
 
 const (
@@ -104,7 +106,8 @@ func parseOptions(fs *flag.FlagSet, args []string) (*options, error) {
 	fs.StringVar(&opts.loglevel, "loglevel", "info", "Log level: debug, info, warning, error")
 	fs.IntVar(&opts.audioSampleBatch, "audiobatch", 1, "Nr audio samples per MoQ object/CMAF chunk")
 	fs.IntVar(&opts.videoSampleBatch, "videobatch", 1, "Nr video samples per MoQ object/CMAF chunk")
-	fs.IntVar(&opts.sidePort, "sideport", 0, "Port for HTTP side server serving /fingerprint and /clearkey (0 to disable)")
+	fs.IntVar(&opts.sidePort, "sideport", 0,
+		"Port for HTTP side server serving /fingerprint, /clearkey and /metrics (0 to disable)")
 	fs.StringVar(&opts.subsWvttLangs, "subswvtt", "sv", "Comma-separated WVTT subtitle languages (e.g. 'en,sv')")
 	fs.StringVar(&opts.subsStppLangs, "subsstpp", "en", "Comma-separated STPP subtitle languages (e.g. 'en,sv')")
 	fs.StringVar(&opts.subsWvtcLangs, "subswvtc", "",
@@ -318,9 +321,10 @@ func runServer(opts *options) error {
 			return err
 		}
 		namespaces = append(namespaces, pub.NamespaceEntry{
-			Namespace: drmNS,
-			Catalog:   drmCatalog,
-			Packaging: "cmaf",
+			Namespace:  drmNS,
+			Catalog:    drmCatalog,
+			Packaging:  "cmaf",
+			Protection: internal.ProtectionDRM,
 		})
 	}
 
@@ -333,9 +337,10 @@ func runServer(opts *options) error {
 			return err
 		}
 		namespaces = append(namespaces, pub.NamespaceEntry{
-			Namespace: eccpNS,
-			Catalog:   eccpCatalog,
-			Packaging: "cmaf",
+			Namespace:  eccpNS,
+			Catalog:    eccpCatalog,
+			Packaging:  "cmaf",
+			Protection: internal.ProtectionECCP,
 		})
 	}
 
@@ -365,7 +370,13 @@ func runServer(opts *options) error {
 	if err != nil {
 		return err
 	}
+	// A registry of its own rather than the default one, which any dependency
+	// can add metrics to.
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	h := &pub.Handler{
+		Metrics:    pub.NewMetrics(registry, namespaces),
 		QlogFilter: keep,
 		Namespaces: namespaces,
 		Asset:      asset,
@@ -378,6 +389,7 @@ func runServer(opts *options) error {
 		handler:   h,
 		sidePort:  opts.sidePort,
 		eccp:      eccp,
+		metrics:   registry,
 	}
 
 	return s.runServer(ctx)
