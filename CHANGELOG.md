@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - mlmrel `-upstream-only` takes namespaces only from the `-upstream` publisher, so that a public relay does not
   let any client publish through it.
+- systemd service for mlmrel next to mlmpub, on UDP port 4443. `update-certs.sh` restarts it too, and
+  `make build-linux` builds it.
 
 ### Changed
 

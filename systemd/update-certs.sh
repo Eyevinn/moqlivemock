@@ -1,5 +1,5 @@
 #!/bin/bash
-# update-certs.sh - Copy certificates from Caddy to moqlivemock
+# update-certs.sh - Copy certificates from Caddy to moqlivemock and mlmrel
 # This script should be run as root or with sudo
 
 # Configuration
@@ -46,19 +46,22 @@ if cp "${CADDY_CERT_DIR}/${DOMAIN}.crt" "${MOQLIVE_CERT_DIR}/cert.pem" && \
 
     log_message "SUCCESS: Certificates copied and permissions set"
 
-    # Restart moqlivemock service if it's running
-    if systemctl is-active --quiet moqlivemock; then
-        log_message "Restarting moqlivemock service..."
-        systemctl restart moqlivemock
-        if [ $? -eq 0 ]; then
-            log_message "SUCCESS: moqlivemock service restarted"
-        else
-            log_message "ERROR: Failed to restart moqlivemock service"
-            exit 1
+    # Restart the services that are running: they read the certificate at start
+    failed=0
+    for service in moqlivemock mlmrel; do
+        if ! systemctl is-active --quiet "$service"; then
+            log_message "INFO: $service service is not running, skipping restart"
+            continue
         fi
-    else
-        log_message "INFO: moqlivemock service is not running, skipping restart"
-    fi
+        log_message "Restarting $service service..."
+        if systemctl restart "$service"; then
+            log_message "SUCCESS: $service service restarted"
+        else
+            log_message "ERROR: Failed to restart $service service"
+            failed=1
+        fi
+    done
+    [ "$failed" -eq 0 ] || exit 1
 else
     log_message "ERROR: Failed to copy certificates"
     exit 1
