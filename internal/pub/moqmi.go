@@ -27,7 +27,7 @@ type MoqMITrackMap map[string]string
 //
 // Payloads are the codec bitstream as defined by moqmi (AVCC length-prefixed
 // NALUs for H.264, raw Opus packets, AAC raw_data_block).
-func PublishMoqMITrack(ctx context.Context, publisher *moqtransport.Subscription,
+func PublishMoqMITrack(ctx context.Context, publisher *Publisher,
 	asset *internal.Asset, assetTrackName, moqmiTrackName string) {
 	ct := asset.GetTrackByName(assetTrackName)
 	if ct == nil {
@@ -47,7 +47,7 @@ func PublishMoqMITrack(ctx context.Context, publisher *moqtransport.Subscription
 	}
 }
 
-func publishMoqMIVideo(ctx context.Context, publisher *moqtransport.Subscription,
+func publishMoqMIVideo(ctx context.Context, publisher *Publisher,
 	ct *internal.ContentTrack, avcData *internal.AVCData, moqmiTrackName string) {
 	extradata, err := avcData.GenAVCDecoderConfigurationRecord()
 	if err != nil {
@@ -150,7 +150,7 @@ func publishMoqMIVideo(ctx context.Context, publisher *moqtransport.Subscription
 	}
 }
 
-func publishMoqMIAudio(ctx context.Context, publisher *moqtransport.Subscription,
+func publishMoqMIAudio(ctx context.Context, publisher *Publisher,
 	ct *internal.ContentTrack, mediaType uint64, moqmiTrackName string) {
 	timebase := uint64(ct.TimeScale)
 	sampleDur := uint64(ct.SampleDur)

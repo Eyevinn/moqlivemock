@@ -16,6 +16,8 @@ import (
 
 	"github.com/Eyevinn/moqlivemock/internal"
 	"github.com/Eyevinn/moqlivemock/internal/pub"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type server struct {
@@ -27,10 +29,12 @@ type server struct {
 	// source of the key served by /clearkey. Nil when -kid/-iv are not set, in
 	// which case /clearkey has no key to hand out.
 	eccp *internal.DRMInfo
+	// metrics is what /metrics serves.
+	metrics prometheus.Gatherer
 }
 
 func (s *server) runServer(ctx context.Context) error {
-	// Start HTTP side server for /fingerprint and /clearkey
+	// Start HTTP side server for /fingerprint, /clearkey and /metrics
 	if s.sidePort > 0 {
 		go s.startSideServer()
 	}
@@ -51,6 +55,15 @@ func (s *server) startSideServer() {
 		return
 	}
 
+	addr := fmt.Sprintf(":%d", s.sidePort)
+	slog.Info("Starting HTTP side server", "addr", addr)
+	if err := http.ListenAndServe(addr, s.sideHandler(fingerprint)); err != nil {
+		slog.Error("side server failed", "error", err)
+	}
+}
+
+// sideHandler returns the handler of the side server.
+func (s *server) sideHandler(fingerprint string) http.Handler {
 	mux := http.NewServeMux()
 
 	// Middleware to handle CORS and OPTIONS preflight
@@ -79,12 +92,8 @@ func (s *server) startSideServer() {
 	}))
 
 	mux.HandleFunc("/clearkey", withCORS(s.serveClearKey))
-
-	addr := fmt.Sprintf(":%d", s.sidePort)
-	slog.Info("Starting HTTP side server", "addr", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
-		slog.Error("side server failed", "error", err)
-	}
+	mux.Handle("/metrics", promhttp.HandlerFor(s.metrics, promhttp.HandlerOpts{}))
+	return mux
 }
 
 // serveClearKey answers an EME ClearKey license request (a POST of

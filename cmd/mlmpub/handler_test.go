@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Eyevinn/moqlivemock/internal"
+	"github.com/Eyevinn/moqlivemock/internal/pub"
 )
 
 const (
@@ -142,4 +144,19 @@ func mustHex(t *testing.T, s string) []byte {
 	raw, err := hex.DecodeString(s)
 	require.NoError(t, err)
 	return raw
+}
+
+func TestSideServerMetrics(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	pub.NewMetrics(registry, []pub.NamespaceEntry{{
+		Namespace:   []string{"mlm", "moq-mi", "clear"},
+		MoqMITracks: pub.MoqMITrackMap{"video0": "v"},
+	}})
+	s := &server{metrics: registry}
+	rec := httptest.NewRecorder()
+	s.sideHandler("abc").ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), "\nmlmpub_clients_today 0\n")
+	require.Contains(t, rec.Body.String(),
+		"\nmlmpub_subscriptions_total{namespace=\"mlm/moq-mi/clear\",track=\"video0\"} 0\n")
 }

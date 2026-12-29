@@ -474,7 +474,7 @@ go run . -cert cert-fp.pem -key key-fp.pem -sideport 8081
 
 This will:
 - Start the MoQ server on port 4443 (default address is `0.0.0.0:4443`, listening on all interfaces)
-- Start an HTTP side server on port 8081 serving `/fingerprint` and `/clearkey`
+- Start an HTTP side server on port 8081 serving `/fingerprint`, `/clearkey` and `/metrics`
 - Validate that the certificate meets WebTransport requirements
 
 The warp-player can then connect using:
@@ -483,7 +483,7 @@ The warp-player can then connect using:
 
 **Notes**:
 - The side server is disabled by default (`-sideport 0`).
-  Enable it when using certificate fingerprints or ClearKey/ECCP encryption.
+  Enable it when using certificate fingerprints, ClearKey/ECCP encryption or [metrics](#metrics).
 - If no certificate files are provided, mlmpub will generate WebTransport-compatible certificates automatically.
 
 ### Using DRM
@@ -569,6 +569,30 @@ fidelity/overhead tool moved out of this repository together with the codec.
 They now live in the `locmaf` CLI in the
 [github.com/Eyevinn/locmaf](https://github.com/Eyevinn/locmaf) module; see that
 repository for usage.
+
+## Metrics
+
+With `-sideport`, mlmpub serves Prometheus metrics at `/metrics` on the side server:
+
+| Metric | Labels | Value |
+|--------|--------|-------|
+| `mlmpub_clients_today` | | client addresses that have got a media or subtitle track since midnight UTC |
+| `mlmpub_feature_clients_today` | `packaging`, `protection` | the same, for tracks with a packaging and protection |
+| `mlmpub_sessions_active`, `mlmpub_sessions_total` | `version`, `transport` | MoQ sessions, now and in total |
+| `mlmpub_subscriptions_active` | `namespace`, `track` | subscriptions now to media and subtitle tracks |
+| `mlmpub_subscriptions_total` | `namespace`, `track` | accepted subscriptions, including to catalogs |
+| `mlmpub_requests_rejected_total` | `type`, `reason` | rejected requests |
+| `mlmpub_objects_sent_total`, `mlmpub_bytes_sent_total` | `packaging`, `media` | media and subtitle objects sent, and their payload bytes |
+
+- `packaging` is `cmaf`, `locmaf`, `loc` or `moqmi`, `protection` is `none`, `drm` or `eccp`, and `media` is `video`,
+  `audio` or `subtitles`.
+- A client is an IP address, so people behind the same address count as one. mlmpub keeps only hashes of the addresses
+  for these counts, and only until midnight UTC. A restart starts the count of the day again.
+- The usual Go runtime and process metrics are there too.
+
+[moqlivemock-usage.json](deployment/grafana/moqlivemock-usage.json) is a Grafana dashboard for these metrics. Import it
+and choose a Prometheus data source that scrapes `/metrics`. Prometheus keeps data for 15 days by default. Start it with,
+for example, `--storage.tsdb.retention.time=400d` to follow the usage for longer.
 
 ## QUIC / WebTransport Configuration
 

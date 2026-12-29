@@ -33,19 +33,19 @@ func TestEndOfGroupSignal(t *testing.T) {
 		singleObject bool
 	}{
 		{name: "cmaf", publish: func(ctx context.Context, s *moqtransport.Subscription) {
-			PublishTrack(ctx, s, asset, video, "cmaf")
+			PublishTrack(ctx, &Publisher{subscription: s}, asset, video, "cmaf")
 		}},
 		{name: "loc", publish: func(ctx context.Context, s *moqtransport.Subscription) {
-			PublishLOCTrack(ctx, s, asset, video)
+			PublishLOCTrack(ctx, &Publisher{subscription: s}, asset, video)
 		}},
 		{name: "moq-mi video", publish: func(ctx context.Context, s *moqtransport.Subscription) {
-			PublishMoqMITrack(ctx, s, asset, video, "video0")
+			PublishMoqMITrack(ctx, &Publisher{subscription: s}, asset, video, "video0")
 		}},
 		{name: "moq-mi audio", singleObject: true, publish: func(ctx context.Context, s *moqtransport.Subscription) {
-			PublishMoqMITrack(ctx, s, asset, audio, "audio0")
+			PublishMoqMITrack(ctx, &Publisher{subscription: s}, asset, audio, "audio0")
 		}},
 		{name: "subtitle", singleObject: true, publish: func(ctx context.Context, s *moqtransport.Subscription) {
-			PublishSubtitleTrack(ctx, s, st, st.Name, "cmaf")
+			PublishSubtitleTrack(ctx, &Publisher{subscription: s}, st, st.Name, "cmaf")
 		}},
 	}
 	for _, tc := range cases {

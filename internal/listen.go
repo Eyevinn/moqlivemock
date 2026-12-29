@@ -16,7 +16,8 @@ import (
 )
 
 // SessionHandler handles one MoQ connection. Handle should block until the
-// session ends; RunMoQServer runs it on its own goroutine per connection.
+// session ends; RunMoQServer runs it on its own goroutine per connection, with
+// a ctx that ClientIP gives the address of the client for.
 type SessionHandler interface {
 	Handle(ctx context.Context, conn moqtransport.Connection)
 }
@@ -83,7 +84,7 @@ func RunMoQServer(ctx context.Context, addr string, tlsConfig *tls.Config, handl
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		handler.Handle(ctx, webtransportmoq.NewServer(session))
+		handler.Handle(ContextWithClientIP(ctx, hostOf(session.RemoteAddr())), webtransportmoq.NewServer(session))
 	})
 	h3Server.Handler = mux
 	for {
@@ -96,7 +97,7 @@ func RunMoQServer(ctx context.Context, addr string, tlsConfig *tls.Config, handl
 		case alpn == "h3":
 			go serveQUICConn(&wt, conn)
 		case slices.Contains(moqtransport.SupportedALPNs(), alpn):
-			go handler.Handle(ctx, quicmoq.NewServer(conn))
+			go handler.Handle(ContextWithClientIP(ctx, hostOf(conn.RemoteAddr())), quicmoq.NewServer(conn))
 		default:
 			slog.Warn("unknown ALPN, closing connection", "alpn", alpn)
 			_ = conn.CloseWithError(0, "unsupported protocol")
