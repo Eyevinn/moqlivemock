@@ -77,6 +77,11 @@ type Handler struct {
 	// reached over WebTransport gets neither, as its CONNECT carries them.
 	UpstreamPath      string
 	UpstreamAuthority string
+	// UpstreamOnly takes namespaces only from the sessions HandleUpstream
+	// runs. A PUBLISH_NAMESPACE on any other session is rejected with
+	// UNAUTHORIZED, so that a relay open to everyone does not let everyone
+	// publish through it.
+	UpstreamOnly bool
 
 	mu sync.Mutex
 	// announcements holds every live announcement of each namespace, oldest
@@ -223,7 +228,7 @@ func (h *Handler) handle(ctx context.Context, conn moqtransport.Connection, upst
 		session.Path = h.UpstreamPath
 		session.Authority = h.UpstreamAuthority
 	}
-	session.PublishNamespaceHandler = h.publishNamespaceHandler(session)
+	session.PublishNamespaceHandler = h.publishNamespaceHandler(session, upstream)
 	session.SubscribeHandler = h.subscribeHandler()
 	session.FetchHandler = h.fetchHandler()
 	session.FillHandler = h.fillHandler()
@@ -258,10 +263,21 @@ func (h *Handler) handle(ctx context.Context, conn moqtransport.Connection, upst
 
 // publishNamespaceHandler accepts any announcement: the interop-runner tests
 // (and real publishers) announce arbitrary namespaces with no authorization.
+// With UpstreamOnly it accepts those of the upstream and rejects all others.
 // The handler runs on its own goroutine and the announcement lasts as long as
 // its request stream, so it blocks here until withdrawal.
-func (h *Handler) publishNamespaceHandler(session *moqtransport.Session) moqtransport.PublishNamespaceHandler {
+func (h *Handler) publishNamespaceHandler(
+	session *moqtransport.Session, upstream bool,
+) moqtransport.PublishNamespaceHandler {
 	return moqtransport.PublishNamespaceHandlerFunc(func(r *moqtransport.PublishNamespaceRequest) {
+		if h.UpstreamOnly && !upstream {
+			slog.Info("rejecting announcement from a downstream session", "namespace", r.Namespace())
+			err := r.Reject(moqtransport.RequestErrorUnauthorized, "only the relay's upstream may publish")
+			if err != nil {
+				slog.Error("failed to reject announcement", "namespace", r.Namespace(), "error", err)
+			}
+			return
+		}
 		// Register before answering: the moment REQUEST_OK reaches the
 		// publisher it may tell a subscriber to come, and a SUBSCRIBE that
 		// observed the OK must resolve. Accepting first left a window in
