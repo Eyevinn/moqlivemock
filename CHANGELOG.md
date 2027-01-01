@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
+mlmpub serves Prometheus metrics, with a Grafana dashboard. mlmrel can sit in front of a
+publisher on a public address without letting others publish through it, and passes on groups
+that were cut short as resets. The dependency updates fix the advisories that govulncheck
+reports for v0.20.1. Pair it with warp-player v0.18.1, as v0.20.1.
+
 ### Added
 
 - mlmrel `-upstream-only` takes namespaces only from the `-upstream` publisher, so that a public relay does not
@@ -983,7 +990,8 @@ Full [MOQ Transport draft-14][moqt-d14] compliance release.
 
 - initial version of the repo
 
-[Unreleased]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/Eyevinn/moqlivemock/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/Eyevinn/moqlivemock/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/Eyevinn/moqlivemock/compare/v0.19.0...v0.19.1
